@@ -20,12 +20,16 @@ const state = {
 };
 
 const isAdmin = () => state.session?.role === 'admin';
-const tierName = (id) => state.tiers.find((t) => t.id === id)?.name || (id === 99 ? 'Venta en puerta' : `Tanda ${id}`);
+const tierName = (id) => state.tiers.find((t) => t.id === id)?.name
+  || ({ 97: 'Invitado', 98: 'Prueba', 99: 'Venta en puerta' }[id]) || `Tanda ${id}`;
 const effStatus = (o) => (o.status === 'pending' && new Date(o.expires_at) <= new Date() ? 'expired' : o.status);
 const DOOR_TIER = 99;
+const GUEST_TIER = 97;
+const INTERNAL_TIERS = [97, 98, 99]; // invitado, prueba, puerta: no son anticipadas
 const DOOR_PAY = { efectivo: 'Efectivo', mercadopago: 'Mercado Pago', transferencia: 'Transferencia', cortesia: 'Invitado' };
 const payLabel = (o) => (o.payment_method === 'door' ? `Puerta · ${DOOR_PAY[o.door_payment] || ''}`
-  : o.payment_method === 'mercadopago' ? 'MP' : 'Transf.');
+  : o.payment_method === 'guest' ? 'Invitado'
+    : o.payment_method === 'mercadopago' ? 'MP' : 'Transf.');
 const STATUS_LABEL = { approved: 'Aprobada', pending: 'Pendiente', expired: 'Vencida', rejected: 'Rechazada', cancelled: 'Cancelada' };
 
 // ---------------------------------------------------------------------
@@ -154,6 +158,7 @@ function renderAll() {
   if (isAdmin()) {
     renderPending();
     renderOrders();
+    renderGuests();
     renderSummary();
   }
 }
@@ -370,6 +375,87 @@ async function onDoorAction(e) {
 }
 
 // ---------------------------------------------------------------------
+//  INVITACIONES (acuerdos comerciales): entrada habilitada, sin ingreso
+// ---------------------------------------------------------------------
+function guestMessage(name, dni) {
+  const url = `${CONFIG.siteUrl.replace(/\/$/, '')}/?dni=${dni}`;
+  return `Hola ${String(name).split(' ')[0]}! 🎄 Tenés una invitación para ${CONFIG.event.name} ${CONFIG.event.edition} ${CONFIG.event.year}.\n\n` +
+    `📅 ${CONFIG.event.dateLabel} · ${CONFIG.event.timeLabel}\n📍 ${CONFIG.event.venue} · ${CONFIG.event.city}\n\n` +
+    `Tu entrada con QR: ${url}\n\nPresentala junto a tu DNI en la puerta. ¡Te esperamos!`;
+}
+
+function renderGuests() {
+  const q = ($('#guests-q')?.value || '').trim().toLowerCase();
+  const all = state.orders.filter((o) => o.payment_method === 'guest' && o.status === 'approved');
+  const list = all.filter((o) => !q || [o.buyer_name, o.dni, o.admin_note].join(' ').toLowerCase().includes(q));
+  $('#guests-count').textContent = `${all.length} ${all.length === 1 ? 'invitación activa' : 'invitaciones activas'} · ${all.filter((o) => o.tickets?.[0]?.used_at).length} ya ingresaron`;
+  $('#guests-list').innerHTML = list.map((o) => {
+    const t = o.tickets?.[0] || {};
+    return `
+      <div class="order">
+        <div class="order-head">
+          <b>${esc(o.buyer_name)}</b>
+          ${t.used_at ? `<span class="pill pill-approved">Ingresó ${formatDateTime(t.used_at)}</span>` : '<span class="pill pill-pending">Sin ingresar</span>'}
+        </div>
+        <small class="muted">DNI ${esc(o.dni)}${o.phone ? ` · 📱 ${esc(o.phone)}` : ''}${o.admin_note ? ` · ${esc(o.admin_note)}` : ''} · <code>${esc(t.code || '')}</code></small>
+        <div class="order-actions">
+          <a class="btn btn-wsp btn-sm" target="_blank" rel="noopener" href="${esc(whatsappLink(o.phone, guestMessage(o.buyer_name, o.dni)))}">Enviar por WhatsApp</a>
+          <button class="btn btn-ghost btn-sm" data-revoke="${esc(o.id)}">Anular</button>
+        </div>
+      </div>`;
+  }).join('') || '<p class="muted">Todavía no hay invitaciones.</p>';
+}
+
+async function onGuestSubmit(e) {
+  e.preventDefault();
+  const f = e.target;
+  const name = f.name.value.trim();
+  const dni = onlyDigits(f.dni.value);
+  const phone = onlyDigits(f.phone.value);
+  const note = f.note.value.trim();
+  const err = $('#guest-error');
+  if (name.length < 3) return (err.textContent = 'Ingresá nombre y apellido.');
+  if (!/^\d{7,9}$/.test(dni)) return (err.textContent = 'El DNI debe tener entre 7 y 9 números.');
+  if (phone && !/^\d{8,15}$/.test(phone)) return (err.textContent = 'Revisá el WhatsApp (solo números, con característica).');
+  const btn = f.querySelector('button[type=submit]');
+  btn.disabled = true;
+  err.textContent = '';
+  try {
+    await api.createGuest({ name, dni, phone, note });
+    f.reset();
+    const box = $('#guest-created');
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="order done">
+        <div><b>✅ Invitación creada para ${esc(name)}</b><small>DNI ${esc(dni)}${note ? ` · ${esc(note)}` : ''}</small></div>
+        <a class="btn btn-wsp btn-sm" target="_blank" rel="noopener" href="${esc(whatsappLink(phone, guestMessage(name, dni)))}">Enviar por WhatsApp</a>
+      </div>`;
+    toast('Invitación creada ✓', 'success');
+    await refresh();
+  } catch (e2) {
+    err.textContent = humanError(e2);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function onGuestAction(e) {
+  const rv = e.target.closest('[data-revoke]');
+  if (!rv) return;
+  const o = state.orders.find((x) => x.id === rv.dataset.revoke);
+  if (!o || !confirm(`¿Anular la invitación de ${o.buyer_name}? Su QR deja de funcionar.`)) return;
+  rv.disabled = true;
+  try {
+    await api.revokeGuest(o.id);
+    toast('Invitación anulada', 'info');
+    await refresh();
+  } catch (err) {
+    toast(humanError(err), 'error');
+    rv.disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------------
 //  VENTA EN PUERTA
 // ---------------------------------------------------------------------
 async function openDoorSale() {
@@ -427,6 +513,7 @@ async function onDoorSale(e) {
 const TYPE_ORDER = ['Regalo', 'Tanda 1', 'Tanda 2', 'Tanda 3', 'Puerta', 'Invitado'];
 
 function ticketType(t, o) {
+  if (t.tier_id === GUEST_TIER || o.payment_method === 'guest') return 'Invitado';
   if (t.tier_id === DOOR_TIER) return o.door_payment === 'cortesia' ? 'Invitado' : 'Puerta';
   return tierName(t.tier_id).replace('Tanda Navideña de Regalo', 'Regalo');
 }
@@ -434,6 +521,7 @@ function ticketType(t, o) {
 function ticketPayment(o) {
   if (o.payment_method === 'mercadopago') return 'Mercado Pago';
   if (o.payment_method === 'transfer') return 'Transferencia';
+  if (o.payment_method === 'guest') return o.admin_note ? `Invitado · ${o.admin_note}`.slice(0, 22) : 'Invitado';
   return { efectivo: 'Efectivo (puerta)', mercadopago: 'MP (puerta)', transferencia: 'Transf. (puerta)', cortesia: 'Invitado' }[o.door_payment] || 'Puerta';
 }
 
@@ -698,12 +786,13 @@ async function renderSummary() {
   const rev = (m) => approved.filter((o) => !m || o.payment_method === m).reduce((a, o) => a + o.total, 0);
   const door = approved.filter((o) => o.payment_method === 'door');
   const doorRev = (p) => door.filter((o) => o.door_payment === p).reduce((a, o) => a + o.total, 0);
-  const presale = tickets.filter((t) => t.tier_id !== DOOR_TIER);
-  const capacity = state.tiers.filter((t) => t.id !== DOOR_TIER).reduce((a, t) => a + t.capacity, 0);
+  const presale = tickets.filter((t) => !INTERNAL_TIERS.includes(t.tier_id));
+  const capacity = state.tiers.filter((t) => !INTERNAL_TIERS.includes(t.id)).reduce((a, t) => a + t.capacity, 0);
+  const guests = approved.filter((o) => o.payment_method === 'guest' || o.door_payment === 'cortesia');
 
   $('#kpis').innerHTML = [
     ['Anticipadas vendidas', `${presale.length}<small>/${capacity}</small>`],
-    ['Vendidas en puerta', door.length],
+    ['Vendidas en puerta', door.filter((o) => o.door_payment !== 'cortesia').length],
     ['Total personas', tickets.length],
     ['Ingresaron', tickets.filter((t) => t.used_at).length],
     ['Pendientes de pago', pending.reduce((a, o) => a + o.quantity, 0)],
@@ -712,17 +801,17 @@ async function renderSummary() {
     ['Online · Transferencias', money(rev('transfer'))],
     ['Puerta · Efectivo', money(doorRev('efectivo'))],
     ['Puerta · MP / Transf.', money(doorRev('mercadopago') + doorRev('transferencia'))],
-    ['Invitados', door.filter((o) => o.door_payment === 'cortesia').length],
+    ['Invitados', guests.length],
     ['Clientes', new Set(approved.map((o) => o.dni)).size],
   ].map(([k, v]) => `<div class="kpi"><small>${k}</small><b>${v}</b></div>`).join('');
 
   $('#tier-table').innerHTML = `
     <div class="tt-row tt-head"><span>Tanda</span><span>Precio</span><span>Vend.</span><span>Pend.</span><span>Cupo</span></div>
-    ${state.tiers.map((t) => {
+    ${state.tiers.filter((t) => t.id !== 98).map((t) => {
       const sold = tickets.filter((x) => x.tier_id === t.id).length;
       const res = pending.flatMap((o) => o.tickets || []).filter((x) => x.tier_id === t.id).length;
       const pct = Math.min(100, Math.round((sold / Math.max(t.capacity, 1)) * 100)); // solo aprobadas
-      if (t.id === DOOR_TIER) {
+      if (INTERNAL_TIERS.includes(t.id)) {
         return `<div class="tt-row"><span>${esc(t.name)}</span><span>—</span><span>${sold}</span><span>—</span><span>—</span></div>`;
       }
       return `<div class="tt-row"><span>${esc(t.name)}</span><span>${money(t.price)}</span><span>${sold}</span><span>${res}</span><span>${t.capacity}</span>
@@ -799,6 +888,9 @@ function bindEvents() {
   ['#orders-q', '#orders-status', '#orders-method'].forEach((s) => $(s).addEventListener('input', debounce(renderOrders, 200)));
   $('#btn-csv').addEventListener('click', exportCSV);
   $('#btn-full-pdf').addEventListener('click', exportFullPDF);
+  $('#guest-form').addEventListener('submit', onGuestSubmit);
+  $('#guests-list').addEventListener('click', onGuestAction);
+  $('#guests-q').addEventListener('input', debounce(renderGuests, 200));
 
   $('#mp-fee').addEventListener('input', renderFeePreview);
   $('#mp-fee-save').addEventListener('click', async () => {

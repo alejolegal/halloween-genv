@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=7">
-  <link rel="stylesheet" href="css/staff.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=8">
+  <link rel="stylesheet" href="css/staff.css?v=8">
 </head>
 <body class="staff">
 
@@ -45,6 +45,7 @@
       <button role="tab" data-tab="door" class="active">Puerta</button>
       <button role="tab" data-tab="pending" data-admin>Transferencias <span class="count" id="count-pending">0</span></button>
       <button role="tab" data-tab="orders" data-admin>Clientes</button>
+      <button role="tab" data-tab="guests" data-admin>Invitados</button>
       <button role="tab" data-tab="summary" data-admin>Resumen</button>
     </nav>
 
@@ -70,7 +71,7 @@
           <label><input type="radio" name="payment" value="efectivo" checked><span>💵 Efectivo</span></label>
           <label><input type="radio" name="payment" value="mercadopago"><span>📱 Mercado Pago</span></label>
           <label><input type="radio" name="payment" value="transferencia"><span>🏦 Transferencia</span></label>
-          <label><input type="radio" name="payment" value="cortesia"><span>🎁 Invitado</span></label>
+          <label><input type="radio" name="payment" value="cortesia"><span>🎁 Invitado en puerta</span></label>
         </div>
         <label>Monto cobrado ($)<input class="field" name="amount" type="number" inputmode="numeric" min="0" step="100" required></label>
         <label class="check"><input type="checkbox" name="checkin" checked> Marcar que ya ingresó</label>
@@ -128,6 +129,27 @@
       <div id="orders-list" class="list"></div>
     </div>
 
+    <!-- INVITADOS -->
+    <div class="st-view" id="tab-guests" hidden>
+      <form id="guest-form" class="door-sale">
+        <h3>Nueva invitación</h3>
+        <p class="muted">Para acuerdos comerciales, campeones, prensa, etc. La entrada queda habilitada con su QR (no se marca el ingreso) y se la mandás por WhatsApp.</p>
+        <label>Nombre y apellido<input class="field" name="name" required minlength="3" maxlength="80" autocomplete="off"></label>
+        <label>DNI<input class="field" name="dni" inputmode="numeric" required maxlength="10" autocomplete="off" placeholder="Sin puntos"></label>
+        <label>WhatsApp (opcional)<input class="field" name="phone" type="tel" inputmode="tel" autocomplete="off" placeholder="Ej: 3794123456"></label>
+        <label>Acuerdo / motivo (opcional)<input class="field" name="note" maxlength="80" autocomplete="off" placeholder="Ej: Campeones Torneo de Pádel"></label>
+        <p class="form-error" id="guest-error" role="alert"></p>
+        <button class="btn btn-primary" type="submit">Crear invitación</button>
+      </form>
+      <div id="guest-created" hidden></div>
+
+      <div class="filters">
+        <input class="field" id="guests-q" placeholder="Buscar invitado por nombre, DNI o acuerdo…">
+      </div>
+      <p class="muted" id="guests-count"></p>
+      <div id="guests-list" class="list"></div>
+    </div>
+
     <!-- RESUMEN -->
     <div class="st-view" id="tab-summary" hidden>
       <div class="kpis" id="kpis"></div>
@@ -166,6 +188,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script type="module" src="js/staff.js?v=7"></script>
+  <script type="module" src="js/staff.js?v=8"></script>
 </body>
 </html>

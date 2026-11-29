@@ -153,6 +153,7 @@ export async function downloadTicket(code, holderName) {
 
 export function whatsappLink(phone, text) {
   const p = onlyDigits(phone);
+  if (!p) return `https://wa.me/?text=${encodeURIComponent(text)}`; // sin número: elegís el contacto en WhatsApp
   const full = p.startsWith('54') ? p : '549' + p.replace(/^0/, '');
   return `https://wa.me/${full}?text=${encodeURIComponent(text)}`;
 }
