@@ -122,6 +122,9 @@ function supabaseApi() {
       return data;
     },
     approveOrder: (id, force = false) => rpc('xmas_approve_order', { p_order_id: id, p_force: force }),
+    createGuest: ({ name, dni, phone, note }) =>
+      rpc('xmas_create_guest', { p_name: name, p_dni: dni, p_phone: phone || null, p_note: note || null }),
+    revokeGuest: (id) => rpc('xmas_revoke_guest', { p_order_id: id }),
     doorSale: ({ name, dni, payment, amount, checkIn }) =>
       rpc('xmas_door_sale', { p_name: name, p_dni: dni, p_payment: payment, p_amount: amount, p_check_in: checkIn }),
     rejectOrder: (id) => rpc('xmas_reject_order', { p_order_id: id }),
@@ -322,6 +325,24 @@ function demoApi() {
         return { result: 'ok', ticket_id: t.id, code: t.code, holder_name: t.holder_name, holder_dni: t.holder_dni, tier, order_code: o.code, seq: t.seq, quantity: o.quantity };
       }
       return { result: 'not_found' };
+    },
+    async createGuest({ name, dni, phone, note }) {
+      const db = load();
+      if (!db.tiers.some((t) => t.id === 97)) db.tiers.push({ id: 97, name: 'Invitado', price: 1, capacity: 0, sort: 97, base: 0, is_active: false });
+      if (db.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets).some((t) => t.holder_dni === dni)) fail('DNI_YA_REGISTRADO:' + dni);
+      const now = new Date().toISOString();
+      const t = { id: crypto.randomUUID(), code: 'XM' + rand(10), tier_id: 97, price: 0, seq: 1, holder_name: name, holder_dni: dni, used_at: null };
+      db.orders.unshift({ id: crypto.randomUUID(), code: 'NAV-' + rand(6), buyer_name: name, dni, phone: phone || '', email: '', quantity: 1, subtotal: 0, total: 0,
+        payment_method: 'guest', status: 'approved', approved_via: 'staff', approved_at: now, expires_at: now, created_at: now, admin_note: note || null, tickets: [t] });
+      save(db); emit();
+      return { ok: true, code: t.code };
+    },
+    async revokeGuest(id) {
+      const db = load();
+      const o = db.orders.find((x) => x.id === id && x.payment_method === 'guest');
+      if (o) o.status = 'rejected';
+      save(db); emit();
+      return !!o;
     },
     async doorSale({ name, dni, payment, amount, checkIn }) {
       const db = load();
