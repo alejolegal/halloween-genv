@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=8">
+  <link rel="stylesheet" href="css/styles.css?v=9">
 </head>
 
 <body>
@@ -51,10 +51,17 @@
       <div class="live-card reveal" id="live-card" aria-live="polite">
         <div class="live-row">
           <span class="live-badge" id="live-tier">Cargando…</span>
-          <span class="live-sold"><b id="live-sold">—</b> entradas vendidas</span>
+          <span class="live-sold" id="live-sold-wrap" hidden><b id="live-sold">—</b> confirmados</span>
         </div>
         <div class="progress" aria-hidden="true"><span id="live-progress"></span></div>
         <p class="live-msg" id="live-msg">Consultando disponibilidad…</p>
+      </div>
+
+      <!-- Contador de confirmados vs. récords de Halloween -->
+      <div class="record reveal" id="record" hidden aria-live="polite">
+        <p class="record-title" id="record-title"></p>
+        <div class="record-bar" aria-hidden="true"><span id="record-fill"></span><i id="record-goal"></i></div>
+        <p class="record-caption" id="record-caption"></p>
       </div>
 
       <a href="#tandas" class="btn btn-primary btn-lg hero-cta reveal" id="hero-cta">
@@ -352,6 +359,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js" defer></script>
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>

@@ -731,3 +731,21 @@ html, main { overflow-x: clip; }
   .stamp { mix-blend-mode: normal; }
   .lights i { box-shadow: 0 2px 8px 1px var(--c, var(--red)); }
 }
+
+/* Contador de confirmados vs. récords */
+.record {
+  width: 100%; max-width: 520px; padding: 14px 18px; border-radius: var(--radius); text-align: left;
+  background: linear-gradient(180deg, rgba(245, 196, 81, 0.12), rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border-strong);
+}
+.record-title { font-size: 0.95rem; font-weight: 600; }
+.record-title b { font-size: 1.35rem; color: var(--gold-2); font-variant-numeric: tabular-nums; }
+.record-bar { position: relative; height: 12px; margin: 10px 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
+.record-bar span { display: block; height: 100%; border-radius: inherit; transition: width 1.2s cubic-bezier(.2, .8, .2, 1);
+  background: linear-gradient(90deg, #e8a628, var(--gold), var(--gold-2)); box-shadow: 0 0 16px rgba(245, 196, 81, 0.45); }
+.record-bar i { position: absolute; right: 0; top: -22px; font-style: normal; font-size: 0.72rem; font-weight: 800; color: var(--muted); }
+.record-caption { font-size: 0.82rem; color: var(--muted); }
+.record-caption b { color: var(--text); }
+.record.is-record { border-color: var(--gold); box-shadow: 0 0 40px rgba(245, 196, 81, 0.25); }
+.record.bump { animation: bump .6s ease; }
+@keyframes bump { 40% { transform: scale(1.03); box-shadow: 0 0 40px rgba(245, 196, 81, 0.45); } }

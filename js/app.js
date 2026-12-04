@@ -198,10 +198,10 @@ function announceChanges(prev, next) {
     $$('.tier').forEach((el) => el.classList.add('flash'));
     return;
   }
-  const delta = next.total_sold - prev.total_sold;
+  const delta = (next.confirmed_total ?? next.total_sold) - (prev.confirmed_total ?? prev.total_sold);
   const cur = currentTier();
   if (delta > 0 && cur) {
-    toast(`🎟️ Se acaban de vender ${delta} entrada${delta > 1 ? 's' : ''}. Quedan ${cur.remaining} en ${cur.name}`, 'hot');
+    toast(`🎟️ Se ${delta > 1 ? 'acaban de sumar' : 'acaba de sumar'} ${delta} persona${delta > 1 ? 's' : ''}. Quedan ${cur.remaining} en ${cur.name}`, 'hot');
   }
 }
 
@@ -215,7 +215,11 @@ function renderStatus() {
   const pct = cur ? Math.round(((cur.sold + cur.reserved) / Math.max(cur.capacity, 1)) * 100) : 100;
   $('#live-tier').textContent = soldOut ? 'SOLD OUT' : cur.name;
   $('#live-tier').classList.toggle('is-gift', cur?.sort === 0);
-  $('#live-sold').textContent = s.total_sold.toLocaleString('es-AR');
+  const confirmed = s.confirmed_total ?? s.total_sold;
+  const showCount = confirmed >= CONFIG.records.showFrom;
+  $('#live-sold-wrap').hidden = true; // el número se muestra una sola vez, en el contador del récord
+  $('#live-sold').textContent = confirmed.toLocaleString('es-AR');
+  renderRecord(confirmed);
   $('#live-progress').style.width = `${Math.max(pct, 4)}%`;
   let msg;
   if (closed) msg = 'La venta online está pausada en este momento.';
@@ -251,9 +255,50 @@ function renderStatus() {
     if (cur && t.id === cur.id) return `${t.name} · QUEDAN ${t.remaining}`;
     return `${t.name} · ${money(t.price)}`;
   });
-  bits.push(`${s.total_sold} ENTRADAS VENDIDAS`, `${CONFIG.event.dateLabel.toUpperCase()} · ${CONFIG.event.venue.toUpperCase()}`);
+  if (showCount) bits.push(`${confirmed} PERSONAS CONFIRMADAS`);
+  bits.push(`${CONFIG.event.dateLabel.toUpperCase()} · ${CONFIG.event.venue.toUpperCase()}`);
   const line = bits.map((b) => `<span>${esc(b)}</span><i>✦</i>`).join('');
   $('#marquee-track').innerHTML = line + line;
+}
+
+/**
+ * Un único número real (personas con entrada habilitada) contra dos récords
+ * del evento anterior, en orden: anticipadas vendidas y asistencia total.
+ */
+let lastRecordValue = null;
+function renderRecord(n) {
+  const R = CONFIG.records;
+  const box = $('#record');
+  box.hidden = n < R.showFrom;
+  if (box.hidden) return;
+  const fmt = (v) => v.toLocaleString('es-AR');
+  let goal;
+  let title;
+  let caption;
+  if (n < R.presale) {
+    goal = R.presale;
+    title = `🔥 <b>${fmt(n)}</b> personas ya confirmadas`;
+    caption = `En ${R.previousEvent} se vendieron ${fmt(R.presale)} anticipadas. Faltan <b>${fmt(R.presale - n)}</b> para superarlo.`;
+  } else if (n < R.attendance) {
+    goal = R.attendance;
+    title = `🔥 <b>${fmt(n)}</b> personas confirmadas · ¡ya superamos las anticipadas de ${R.previousEvent}!`;
+    caption = `Próximo récord: <b>${fmt(R.attendance)} personas</b>, la asistencia total de ${R.previousEvent}. Faltan <b>${fmt(R.attendance - n)}</b>.`;
+  } else {
+    goal = n;
+    title = `🏆 ¡Nuevo récord! <b>${fmt(n)}</b> personas confirmadas`;
+    caption = `Superamos las ${fmt(R.attendance)} personas de ${R.previousEvent}. Esta Navidad es historia.`;
+  }
+  $('#record-title').innerHTML = title;
+  $('#record-caption').innerHTML = caption;
+  $('#record-fill').style.width = `${Math.min(100, (n / goal) * 100)}%`;
+  $('#record-goal').textContent = n >= R.attendance ? '🏆' : fmt(goal);
+  box.classList.toggle('is-record', n >= R.attendance);
+  if (lastRecordValue !== null && n > lastRecordValue) {
+    box.classList.remove('bump');
+    void box.offsetWidth;
+    box.classList.add('bump');
+  }
+  lastRecordValue = n;
 }
 
 function tierHTML(t, cur, closed) {

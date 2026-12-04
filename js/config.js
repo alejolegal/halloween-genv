@@ -37,6 +37,14 @@ export const CONFIG = {
   whatsappPhone: '5493781441325', // recibe comprobantes de transferencia
   siteUrl: 'https://alejolegal.com/', // se usa en el mensaje de aprobación
 
+  // --- Contador público de "personas confirmadas" y récords a superar
+  records: {
+    showFrom: 100,       // el número se muestra recién desde esta cantidad
+    previousEvent: 'Halloween',
+    presale: 300,        // anticipadas vendidas en Halloween (1ra meta)
+    attendance: 333,     // asistencia total de Halloween (2da meta)
+  },
+
   // --- Links opcionales (dejar '' para ocultarlos)
   links: {
     whatsappGroup: '',

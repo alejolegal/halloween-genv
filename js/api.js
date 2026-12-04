@@ -19,6 +19,7 @@ const ERRORS = {
   DEMASIADAS_PENDIENTES: 'Ya tenés compras pendientes con este WhatsApp. Pagalas o esperá que venzan.',
   MP_NO_DISPONIBLE: 'No pudimos abrir Mercado Pago en este momento. Probá pagar por transferencia o intentá en unos minutos.',
   MONTO_INVALIDO: 'Ingresá un monto válido.',
+  LISTA_NO_ENCONTRADA: 'No encontramos esa lista. Actualizá la página.',
   CUPO_EXCEDIDO: 'La {x} ya está completa con las entradas aprobadas.',
   DNI_YA_APROBADO: 'El DNI {x} ya tiene una entrada aprobada en otra orden.',
   MP_UNA_ENTRADA: 'Con Mercado Pago se compra de a 1 entrada. Para varias, elegí transferencia.',
@@ -122,6 +123,14 @@ function supabaseApi() {
       return data;
     },
     approveOrder: (id, force = false) => rpc('xmas_approve_order', { p_order_id: id, p_force: force }),
+    async listLists() {
+      const { data, error } = await sb.from('xmas_lists').select('*').order('created_at');
+      if (error) throw error;
+      return data;
+    },
+    createList: ({ name, price }) => rpc('xmas_create_list', { p_name: name, p_price: price }),
+    addToList: ({ listId, people, payment }) => rpc('xmas_add_to_list', { p_list_id: listId, p_people: people, p_payment: payment }),
+    revokeManual: (id) => rpc('xmas_revoke_manual', { p_order_id: id }),
     createGuest: ({ name, dni, phone, note }) =>
       rpc('xmas_create_guest', { p_name: name, p_dni: dni, p_phone: phone || null, p_note: note || null }),
     revokeGuest: (id) => rpc('xmas_revoke_guest', { p_order_id: id }),
@@ -210,6 +219,7 @@ function demoApi() {
         current_tier_id: tiers.find((t) => t.remaining > 0)?.id ?? null,
         total_capacity: tiers.reduce((a, t) => a + t.capacity, 0),
         total_sold: tiers.reduce((a, t) => a + t.sold, 0),
+        confirmed_total: tiers.reduce((a, t) => a + t.base, 0) + db.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets).filter((t) => t.tier_id !== 98).length,
         sold_last_24h: 37, last_sale_at: new Date(now() - 4 * 60000).toISOString(),
       });
     },
@@ -325,6 +335,40 @@ function demoApi() {
         return { result: 'ok', ticket_id: t.id, code: t.code, holder_name: t.holder_name, holder_dni: t.holder_dni, tier, order_code: o.code, seq: t.seq, quantity: o.quantity };
       }
       return { result: 'not_found' };
+    },
+    async listLists() { return load().lists || []; },
+    async createList({ name, price }) {
+      const db = load();
+      db.lists = db.lists || [];
+      db.lists.push({ id: crypto.randomUUID(), name, price, is_active: true, created_at: new Date().toISOString() });
+      save(db); emit();
+      return { ok: true };
+    },
+    async addToList({ listId, people, payment }) {
+      const db = load();
+      const l = (db.lists || []).find((x) => x.id === listId);
+      if (!l) fail('LISTA_NO_ENCONTRADA');
+      if (!db.tiers.some((t) => t.id === 96)) db.tiers.push({ id: 96, name: 'Lista', price: 1, capacity: 0, sort: 96, base: 0, is_active: false });
+      return people.map((p) => {
+        const name = (p.name || '').trim();
+        const dni = String(p.dni || '').replace(/\D/g, '');
+        if (name.length < 3) return { name, dni, result: 'nombre_invalido' };
+        if (!/^\d{7,9}$/.test(dni)) return { name, dni, result: 'dni_invalido' };
+        if (db.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets).some((t) => t.holder_dni === dni)) return { name, dni, result: 'ya_tiene_entrada' };
+        const now = new Date().toISOString();
+        const t = { id: crypto.randomUUID(), code: 'XM' + rand(10), tier_id: 96, price: l.price, seq: 1, holder_name: name, holder_dni: dni, used_at: null };
+        db.orders.unshift({ id: crypto.randomUUID(), code: 'NAV-' + rand(6), buyer_name: name, dni, phone: p.phone || '', email: '', quantity: 1, subtotal: l.price, total: l.price,
+          payment_method: 'list', door_payment: payment, list_id: l.id, status: 'approved', approved_via: 'staff', approved_at: now, expires_at: now, created_at: now, admin_note: l.name, tickets: [t] });
+        save(db);
+        return { name, dni, result: 'ok' };
+      }).map((r, i, arr) => { if (i === arr.length - 1) emit(); return r; });
+    },
+    async revokeManual(id) {
+      const db = load();
+      const o = db.orders.find((x) => x.id === id && ['guest', 'list'].includes(x.payment_method));
+      if (o) o.status = 'rejected';
+      save(db); emit();
+      return !!o;
     },
     async createGuest({ name, dni, phone, note }) {
       const db = load();

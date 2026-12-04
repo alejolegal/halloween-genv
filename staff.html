@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=8">
-  <link rel="stylesheet" href="css/staff.css?v=8">
+  <link rel="stylesheet" href="css/styles.css?v=9">
+  <link rel="stylesheet" href="css/staff.css?v=9">
 </head>
 <body class="staff">
 
@@ -45,6 +45,7 @@
       <button role="tab" data-tab="door" class="active">Puerta</button>
       <button role="tab" data-tab="pending" data-admin>Transferencias <span class="count" id="count-pending">0</span></button>
       <button role="tab" data-tab="orders" data-admin>Clientes</button>
+      <button role="tab" data-tab="lists" data-admin>Listas</button>
       <button role="tab" data-tab="guests" data-admin>Invitados</button>
       <button role="tab" data-tab="summary" data-admin>Resumen</button>
     </nav>
@@ -150,6 +151,19 @@
       <div id="guests-list" class="list"></div>
     </div>
 
+    <!-- LISTAS -->
+    <div class="st-view" id="tab-lists" hidden>
+      <form id="list-form" class="door-sale">
+        <h3>Nueva lista</h3>
+        <p class="muted">Para grupos con precio especial (egresados, promos). Las personas se cargan cuando te pagan y quedan habilitadas con su QR. No descuentan cupo de las tandas y suman al contador de confirmados.</p>
+        <label>Nombre de la lista<input class="field" name="name" required minlength="3" maxlength="60" placeholder="Ej: Egresados Promo 2026" autocomplete="off"></label>
+        <label>Precio por persona ($)<input class="field" name="price" type="number" min="0" step="100" required value="7000" inputmode="numeric"></label>
+        <p class="form-error" id="list-error" role="alert"></p>
+        <button class="btn btn-primary" type="submit">Crear lista</button>
+      </form>
+      <div id="lists-box" class="list"></div>
+    </div>
+
     <!-- RESUMEN -->
     <div class="st-view" id="tab-summary" hidden>
       <div class="kpis" id="kpis"></div>
@@ -188,6 +202,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script type="module" src="js/staff.js?v=8"></script>
+  <script type="module" src="js/staff.js?v=9"></script>
 </body>
 </html>
