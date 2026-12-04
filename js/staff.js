@@ -12,6 +12,7 @@ const state = {
   session: null,
   orders: [],
   tiers: [],
+  lists: [],
   tab: 'door',
   justApproved: new Map(), // id -> order (para mostrar el botón de WhatsApp)
   scanner: null,
@@ -21,14 +22,17 @@ const state = {
 
 const isAdmin = () => state.session?.role === 'admin';
 const tierName = (id) => state.tiers.find((t) => t.id === id)?.name
-  || ({ 97: 'Invitado', 98: 'Prueba', 99: 'Venta en puerta' }[id]) || `Tanda ${id}`;
+  || ({ 96: 'Lista', 97: 'Invitado', 98: 'Prueba', 99: 'Venta en puerta' }[id]) || `Tanda ${id}`;
+const listName = (o) => state.lists.find((l) => l.id === o.list_id)?.name || o.admin_note || 'Lista';
 const effStatus = (o) => (o.status === 'pending' && new Date(o.expires_at) <= new Date() ? 'expired' : o.status);
 const DOOR_TIER = 99;
 const GUEST_TIER = 97;
-const INTERNAL_TIERS = [97, 98, 99]; // invitado, prueba, puerta: no son anticipadas
+const LIST_TIER = 96;
+const INTERNAL_TIERS = [96, 97, 98, 99]; // lista, invitado, prueba, puerta: no son anticipadas
 const DOOR_PAY = { efectivo: 'Efectivo', mercadopago: 'Mercado Pago', transferencia: 'Transferencia', cortesia: 'Invitado' };
 const payLabel = (o) => (o.payment_method === 'door' ? `Puerta · ${DOOR_PAY[o.door_payment] || ''}`
   : o.payment_method === 'guest' ? 'Invitado'
+    : o.payment_method === 'list' ? `Lista · ${listName(o)}`
     : o.payment_method === 'mercadopago' ? 'MP' : 'Transf.');
 const STATUS_LABEL = { approved: 'Aprobada', pending: 'Pendiente', expired: 'Vencida', rejected: 'Rechazada', cancelled: 'Cancelada' };
 
@@ -124,9 +128,12 @@ async function logout() {
 // ---------------------------------------------------------------------
 async function refresh() {
   try {
-    const [orders, tiers] = await Promise.all([api.listOrders(), api.listTiers()]);
+    const [orders, tiers, lists] = await Promise.all([
+      api.listOrders(), api.listTiers(), isAdmin() ? api.listLists().catch(() => []) : [],
+    ]);
     state.orders = orders;
     state.tiers = tiers;
+    state.lists = lists;
     saveCache();
     renderAll();
   } catch (err) {
@@ -159,6 +166,7 @@ function renderAll() {
     renderPending();
     renderOrders();
     renderGuests();
+    renderLists();
     renderSummary();
   }
 }
@@ -375,6 +383,141 @@ async function onDoorAction(e) {
 }
 
 // ---------------------------------------------------------------------
+//  LISTAS (precio especial: egresados, promos, grupos)
+// ---------------------------------------------------------------------
+/** Una persona por línea: "Nombre Apellido, DNI, WhatsApp" (coma, punto y coma o tab). */
+function parsePeople(text) {
+  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    let parts = line.split(/[;,\t]/).map((p) => p.trim()).filter(Boolean);
+    if (parts.length === 1) {
+      const m = line.match(/^(.*?)[\s-]+(\d[\d.\s]{6,11}\d)(?:\s+(\+?\d[\d\s-]{7,}))?$/);
+      parts = m ? [m[1], m[2], m[3] || ''] : [line, ''];
+    }
+    return { name: parts[0] || '', dni: onlyDigits(parts[1]), phone: onlyDigits(parts[2]) };
+  });
+}
+
+const LIST_RESULT = { ok: '✅ cargado', ya_tiene_entrada: '⚠️ ya tenía entrada', dni_invalido: '❌ DNI inválido', nombre_invalido: '❌ nombre inválido' };
+
+function groupMessage(list, orders) {
+  const base = CONFIG.siteUrl.replace(/\/$/, '');
+  return `🎄 ${CONFIG.event.name} ${CONFIG.event.edition} · ${list.name}\n📅 ${CONFIG.event.dateLabel} · ${CONFIG.event.timeLabel} · ${CONFIG.event.venue}\n\n` +
+    `Estas son las entradas del grupo (cada uno abre la suya con su DNI):\n\n` +
+    orders.map((o) => `• ${o.buyer_name}: ${base}/?dni=${o.dni}`).join('\n') +
+    `\n\nEntrada personal: presentar QR + DNI en la puerta. ¡Los esperamos!`;
+}
+
+function renderLists() {
+  const box = $('#lists-box');
+  if (!box) return;
+  const open = new Set($$('#lists-box details[open]').map((d) => d.dataset.id));
+  // Conservar lo que se está escribiendo/pegando si llega una actualización en vivo
+  const drafts = Object.fromEntries($$('#lists-box form.list-add').map((f) => [f.dataset.list, {
+    text: f.people.value, payment: f.payment.value, results: $('.list-results', f).innerHTML,
+    focused: f.contains(document.activeElement),
+  }]));
+  box.innerHTML = state.lists.map((l) => {
+    const orders = state.orders.filter((o) => o.list_id === l.id && o.status === 'approved');
+    const inside = orders.filter((o) => o.tickets?.[0]?.used_at).length;
+    return `
+      <details class="order" data-id="${esc(l.id)}" ${open.has(l.id) ? 'open' : ''}>
+        <summary>
+          <div><b>${esc(l.name)}</b><small>${money(l.price)} por persona</small></div>
+          <div class="order-side"><span class="pill pill-approved">${orders.length} persona${orders.length === 1 ? '' : 's'}</span>
+            <small>${money(orders.reduce((a, o) => a + o.total, 0))} · ${inside} ingresaron</small></div>
+        </summary>
+        <form class="list-add" data-list="${esc(l.id)}">
+          <label>Pegá las personas, una por línea: <b>Nombre Apellido, DNI, WhatsApp</b> (WhatsApp opcional)
+            <textarea class="field" name="people" rows="5" placeholder="Juan Pérez, 40111222, 3794123456&#10;Ana Gómez, 40111333"></textarea></label>
+          <div class="pay-chips">
+            <label><input type="radio" name="payment" value="transferencia" checked><span>🏦 Transferencia</span></label>
+            <label><input type="radio" name="payment" value="efectivo"><span>💵 Efectivo</span></label>
+            <label><input type="radio" name="payment" value="mercadopago"><span>📱 Mercado Pago</span></label>
+          </div>
+          <button class="btn btn-primary btn-sm" type="submit">Cargar y habilitar</button>
+          <div class="list-results"></div>
+        </form>
+        ${orders.length ? `<a class="btn btn-wsp btn-sm" target="_blank" rel="noopener" href="${esc(whatsappLink('', groupMessage(l, orders)))}">Mandar todas las entradas al grupo</a>` : ''}
+        <ul class="order-tickets list-people">${orders.map((o) => `
+          <li><b>${esc(o.buyer_name)}</b> · DNI ${esc(o.dni)} ${o.tickets?.[0]?.used_at ? '· ✅ ingresó' : ''}
+            <a href="${esc(whatsappLink(o.phone, guestMessage(o.buyer_name, o.dni).replace('Tenés una invitación', 'Ya tenés tu entrada')))}" target="_blank" rel="noopener">WhatsApp</a>
+            <button class="btn btn-link btn-sm" data-revoke-manual="${esc(o.id)}">anular</button></li>`).join('')}
+        </ul>
+      </details>`;
+  }).join('') || '<p class="muted">Todavía no creaste listas.</p>';
+  $$('#lists-box form.list-add').forEach((f) => {
+    const d = drafts[f.dataset.list];
+    if (!d) return;
+    f.people.value = d.text;
+    const radio = f.querySelector(`input[name=payment][value="${d.payment}"]`);
+    if (radio) radio.checked = true;
+    $('.list-results', f).innerHTML = d.results;
+    if (d.focused) f.people.focus();
+  });
+}
+
+async function onListCreate(e) {
+  e.preventDefault();
+  const f = e.target;
+  const name = f.name.value.trim();
+  const price = Math.round(Number(f.price.value));
+  const err = $('#list-error');
+  if (name.length < 3) return (err.textContent = 'Ponele un nombre a la lista.');
+  if (!(price >= 0)) return (err.textContent = 'Ingresá un precio válido.');
+  err.textContent = '';
+  try {
+    await api.createList({ name, price });
+    f.reset();
+    f.price.value = 7000;
+    toast(`Lista "${name}" creada ✓`, 'success');
+    await refresh();
+  } catch (e2) {
+    err.textContent = humanError(e2);
+  }
+}
+
+async function onListAdd(e) {
+  const f = e.target.closest('form.list-add');
+  if (!f) return;
+  e.preventDefault();
+  const people = parsePeople(f.people.value);
+  const out = $('.list-results', f);
+  if (!people.length) { out.innerHTML = '<p class="form-error">Pegá al menos una persona.</p>'; return; }
+  const btn = f.querySelector('button[type=submit]');
+  btn.disabled = true;
+  try {
+    const res = await api.addToList({ listId: f.dataset.list, people, payment: f.payment.value });
+    const ok = res.filter((r) => r.result === 'ok').length;
+    out.innerHTML = `<p><b>${ok} de ${res.length} cargadas.</b></p><ul class="order-tickets">${res.map((r) =>
+      `<li>${esc(r.name || '(sin nombre)')} · ${esc(r.dni || '-')} → ${LIST_RESULT[r.result] || esc(r.result)}</li>`).join('')}</ul>`;
+    if (ok) {
+      f.people.value = '';
+      toast(`✅ ${ok} persona${ok > 1 ? 's' : ''} habilitada${ok > 1 ? 's' : ''}`, 'success');
+      await refresh();
+    }
+  } catch (err) {
+    out.innerHTML = `<p class="form-error">${esc(humanError(err))}</p>`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function onListAction(e) {
+  const rv = e.target.closest('[data-revoke-manual]');
+  if (!rv) return;
+  e.preventDefault();
+  const o = state.orders.find((x) => x.id === rv.dataset.revokeManual);
+  if (!o || !confirm(`¿Anular la entrada de ${o.buyer_name}? Su QR deja de funcionar.`)) return;
+  try {
+    await api.revokeManual(o.id);
+    toast('Entrada anulada', 'info');
+    await refresh();
+  } catch (err) {
+    toast(humanError(err), 'error');
+  }
+}
+
+// ---------------------------------------------------------------------
 //  INVITACIONES (acuerdos comerciales): entrada habilitada, sin ingreso
 // ---------------------------------------------------------------------
 function guestMessage(name, dni) {
@@ -513,6 +656,7 @@ async function onDoorSale(e) {
 const TYPE_ORDER = ['Regalo', 'Tanda 1', 'Tanda 2', 'Tanda 3', 'Puerta', 'Invitado'];
 
 function ticketType(t, o) {
+  if (o.payment_method === 'list') return `Lista · ${listName(o)}`.slice(0, 24);
   if (t.tier_id === GUEST_TIER || o.payment_method === 'guest') return 'Invitado';
   if (t.tier_id === DOOR_TIER) return o.door_payment === 'cortesia' ? 'Invitado' : 'Puerta';
   return tierName(t.tier_id).replace('Tanda Navideña de Regalo', 'Regalo');
@@ -522,6 +666,7 @@ function ticketPayment(o) {
   if (o.payment_method === 'mercadopago') return 'Mercado Pago';
   if (o.payment_method === 'transfer') return 'Transferencia';
   if (o.payment_method === 'guest') return o.admin_note ? `Invitado · ${o.admin_note}`.slice(0, 22) : 'Invitado';
+  if (o.payment_method === 'list') return { transferencia: 'Transf. (lista)', efectivo: 'Efectivo (lista)', mercadopago: 'MP (lista)' }[o.door_payment] || 'Lista';
   return { efectivo: 'Efectivo (puerta)', mercadopago: 'MP (puerta)', transferencia: 'Transf. (puerta)', cortesia: 'Invitado' }[o.door_payment] || 'Puerta';
 }
 
@@ -788,7 +933,8 @@ async function renderSummary() {
   const doorRev = (p) => door.filter((o) => o.door_payment === p).reduce((a, o) => a + o.total, 0);
   const presale = tickets.filter((t) => !INTERNAL_TIERS.includes(t.tier_id));
   const capacity = state.tiers.filter((t) => !INTERNAL_TIERS.includes(t.id)).reduce((a, t) => a + t.capacity, 0);
-  const guests = approved.filter((o) => o.payment_method === 'guest' || o.door_payment === 'cortesia');
+  const guests = approved.filter((o) => o.payment_method === 'guest' || (o.payment_method === 'door' && o.door_payment === 'cortesia'));
+  const listOrders = approved.filter((o) => o.payment_method === 'list');
 
   $('#kpis').innerHTML = [
     ['Anticipadas vendidas', `${presale.length}<small>/${capacity}</small>`],
@@ -802,6 +948,8 @@ async function renderSummary() {
     ['Puerta · Efectivo', money(doorRev('efectivo'))],
     ['Puerta · MP / Transf.', money(doorRev('mercadopago') + doorRev('transferencia'))],
     ['Invitados', guests.length],
+    ['Por lista', `${listOrders.length}<small> · ${money(listOrders.reduce((a, o) => a + o.total, 0))}</small>`],
+    ['Personas confirmadas', tickets.filter((t) => t.tier_id !== 98).length],
     ['Clientes', new Set(approved.map((o) => o.dni)).size],
   ].map(([k, v]) => `<div class="kpi"><small>${k}</small><b>${v}</b></div>`).join('');
 
@@ -889,6 +1037,9 @@ function bindEvents() {
   $('#btn-csv').addEventListener('click', exportCSV);
   $('#btn-full-pdf').addEventListener('click', exportFullPDF);
   $('#guest-form').addEventListener('submit', onGuestSubmit);
+  $('#list-form').addEventListener('submit', onListCreate);
+  $('#lists-box').addEventListener('submit', onListAdd);
+  $('#lists-box').addEventListener('click', onListAction);
   $('#guests-list').addEventListener('click', onGuestAction);
   $('#guests-q').addEventListener('input', debounce(renderGuests, 200));
 
