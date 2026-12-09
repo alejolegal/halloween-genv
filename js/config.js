@@ -37,6 +37,19 @@ export const CONFIG = {
   whatsappPhone: '5493781441325', // recibe comprobantes de transferencia
   siteUrl: 'https://alejolegal.com/', // se usa en el mensaje de aprobación
 
+  // --- Extras que se muestran junto a las tandas.
+  //     status: 'soon' = "Próximamente" (sin compra) · 'off' = oculto
+  extras: [
+    {
+      id: 'conser',
+      tag: 'CONSER',
+      name: 'Pase Conservadora',
+      subtitle: 'Entrá con tu conservadora a la fiesta',
+      status: 'soon',
+      note: 'Cupos muy limitados · Atento al lanzamiento',
+    },
+  ],
+
   // --- Contador público de "personas confirmadas" y récords a superar
   records: {
     showFrom: 100,       // el número se muestra recién desde esta cantidad

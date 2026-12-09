@@ -247,7 +247,10 @@ function renderStatus() {
   }
 
   // Tarjetas de tandas
-  $('#tiers').innerHTML = s.tiers.map((t) => tierHTML(t, cur, closed)).join('');
+  $('#tiers').innerHTML = s.tiers.map((t) => tierHTML(t, cur, closed)).join('') + extrasHTML();
+  $('#invite-text').textContent = cur
+    ? `Quedan ${cur.remaining} en ${cur.name} a ${money(cur.price)}. Pasales el link antes de que suba el precio.`
+    : 'Pasales el link a tus amigos.';
 
   // Marquesina
   const bits = s.tiers.map((t) => {
@@ -299,6 +302,40 @@ function renderRecord(n) {
     box.classList.add('bump');
   }
   lastRecordValue = n;
+}
+
+/** Extras (ej. CONSER) que se anuncian junto a las tandas. */
+function extrasHTML() {
+  return (CONFIG.extras || []).filter((x) => x.status === 'soon').map((x) => `
+    <article class="tier is-extra reveal in">
+      <span class="tier-soon">⏳ PRÓXIMAMENTE</span>
+      <span class="extra-tag">${esc(x.tag)}</span>
+      <h3 class="tier-name">${esc(x.name)}</h3>
+      <p class="tier-sub">${esc(x.subtitle || '')}</p>
+      <p class="tier-price extra-price">Muy pronto</p>
+      <span class="tier-state">🔒 ${esc(x.note || 'Disponible próximamente')}</span>
+    </article>`).join('');
+}
+
+/** "Invitá a tus amigos": comparte el link con un mensaje que genera urgencia. */
+async function shareInvite(kind) {
+  const cur = currentTier();
+  const url = location.origin + location.pathname;
+  const ev = CONFIG.event;
+  const hook = kind === 'bought' ? '¡Ya tengo mi entrada! 🎟️' : '¿Vamos? 👀';
+  const urgency = cur
+    ? `Quedan ${cur.remaining} en ${cur.name} a ${money(cur.price)} y después sube.`
+    : 'Las anticipadas vuelan.';
+  const text = `🎄 ${hook} ${ev.name} ${ev.edition} · ${ev.dateLabel} ${ev.timeLabel} · ${ev.venue}.\n${urgency}\nSacá la tuya acá:`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: `${ev.name} · ${ev.brand}`, text, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return; // el usuario cerró el menú de compartir
+    }
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener');
 }
 
 function tierHTML(t, cur, closed) {
@@ -765,6 +802,8 @@ function bindEvents() {
   document.addEventListener('click', (e) => {
     const d = e.target.closest('[data-download]');
     if (d) downloadTicket(d.dataset.download, d.dataset.holder);
+    const sh = e.target.closest('[data-share]');
+    if (sh) shareInvite(sh.dataset.share);
   });
 
   // Barra fija de compra cuando el CTA principal sale de pantalla
