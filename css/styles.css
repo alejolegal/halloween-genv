@@ -749,3 +749,34 @@ html, main { overflow-x: clip; }
 .record.is-record { border-color: var(--gold); box-shadow: 0 0 40px rgba(245, 196, 81, 0.25); }
 .record.bump { animation: bump .6s ease; }
 @keyframes bump { 40% { transform: scale(1.03); box-shadow: 0 0 40px rgba(245, 196, 81, 0.45); } }
+
+/* Invitá a tus amigos */
+.invite {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  margin-top: 18px; padding: 16px 18px; border-radius: var(--radius);
+  background: linear-gradient(90deg, rgba(37, 211, 102, 0.12), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(37, 211, 102, 0.35);
+}
+.invite b { font-size: 1rem; }
+.invite p { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+.invite .btn { flex: 0 0 auto; }
+@media (max-width: 640px) { .invite .btn { width: 100%; } }
+.invite-after { margin: 0 0 16px; }
+
+/* Extra "Próximamente" (CONSER) */
+.tier.is-extra {
+  border: 1px dashed rgba(56, 189, 248, 0.55);
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.10), rgba(255, 255, 255, 0.02));
+}
+.tier.is-extra .tier-name { color: #7dd3fc; padding-right: 0; }
+.tier-soon {
+  align-self: flex-start; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.12em; color: #7dd3fc;
+  padding: 3px 8px; border: 1px solid rgba(56, 189, 248, 0.5); border-radius: 999px; animation: soonPulse 2s ease-in-out infinite;
+}
+@keyframes soonPulse { 50% { box-shadow: 0 0 18px rgba(56, 189, 248, 0.45); } }
+.extra-tag {
+  position: absolute; top: 18px; right: 18px; font-family: 'Anton', var(--font); font-size: 1.1rem; letter-spacing: 0.04em;
+  padding: 2px 10px; background: #0ea5e9; color: #062033; transform: rotate(4deg);
+}
+.extra-price { font-size: 1.6rem !important; color: #7dd3fc; }
+.extra-tag { position: static; align-self: flex-start; margin: 2px 0 2px 2px; }

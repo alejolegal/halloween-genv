@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=9">
+  <link rel="stylesheet" href="css/styles.css?v=10">
 </head>
 
 <body>
@@ -84,6 +84,15 @@
       <div class="tiers" id="tiers">
         <div class="tier skeleton"></div><div class="tier skeleton"></div>
         <div class="tier skeleton"></div><div class="tier skeleton"></div>
+      </div>
+
+      <!-- Invitá a tus amigos -->
+      <div class="invite reveal">
+        <div>
+          <b>👯 No vayas solo</b>
+          <p id="invite-text">Pasales el link a tus amigos antes de que se termine la tanda.</p>
+        </div>
+        <button type="button" class="btn btn-wsp" data-share>Invitá a tus amigos</button>
       </div>
     </section>
 
@@ -335,6 +344,13 @@
       <div id="step-tickets" class="step" hidden>
         <h3 class="modal-title center">¡Ya estás adentro! 🎉</h3>
         <p class="modal-sub center">Guardá tus entradas. Cada QR es personal.</p>
+        <div class="invite invite-after">
+          <div>
+            <b>🎉 ¡Ya tenés tu lugar! ¿Y tus amigos?</b>
+            <p>Avisales antes de que suba el precio: así no se quedan sin anticipada.</p>
+          </div>
+          <button type="button" class="btn btn-wsp" data-share="bought">Invitá a tus amigos</button>
+        </div>
         <div id="tickets-box" class="tickets-box"></div>
       </div>
     </div>
@@ -359,6 +375,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js" defer></script>
-  <script type="module" src="js/app.js?v=9"></script>
+  <script type="module" src="js/app.js?v=10"></script>
 </body>
 </html>
