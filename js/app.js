@@ -226,7 +226,11 @@ function renderStatus() {
   else if (soldOut) msg = s.door_price ? `Se agotaron las anticipadas. Quedan entradas en puerta a ${money(s.door_price)}.` : 'Se agotaron todas las anticipadas. ¡Gracias!';
   else if (cur.remaining <= 10) msg = `🚨 Últimas ${cur.remaining} entradas de ${cur.name} a ${money(cur.price)}`;
   else msg = `Quedan ${cur.remaining} de ${cur.capacity} en ${cur.name} · después sube el precio`;
-  if (s.sold_last_24h >= 10 && !soldOut) msg += ` · ${s.sold_last_24h} vendidas en las últimas 24 hs`;
+  // Movimiento de la semana (solo si el número suma)
+  const week = s.joined_last_7d ?? 0;
+  const weekEl = $('#live-week');
+  weekEl.hidden = !(week >= CONFIG.records.weeklyFrom) || soldOut;
+  if (!weekEl.hidden) weekEl.innerHTML = `📈 <b>+${week} personas</b> se sumaron esta semana`;
   $('#live-msg').textContent = msg;
   $('#live-card').classList.toggle('urgent', !!cur && cur.remaining <= 10);
 
@@ -236,6 +240,7 @@ function renderStatus() {
   $('#hero-cta-price').textContent = cur && !closed ? `· ${money(cur.price)}` : '';
   if (soldOut) cta.firstChild.textContent = 'Anticipadas agotadas ';
   $('#sticky-tier').textContent = cur ? `${cur.name} · quedan ${cur.remaining}` : 'Agotado';
+  renderLastDays();
   $('#sticky-price').textContent = cur ? money(cur.price) : '—';
   $('#sticky-btn').disabled = soldOut || closed;
 
@@ -302,6 +307,53 @@ function renderRecord(n) {
     box.classList.add('bump');
   }
   lastRecordValue = n;
+}
+
+/** Mensaje al entrar: usa la escasez real (tanda agotada, cuántas quedan, próximo precio). */
+function entryMessage() {
+  const s = state.status;
+  const cur = currentTier();
+  if (!s || !cur) return WELCOME[0];
+  const soldOut = s.tiers.filter((t) => t.sort < cur.sort && t.remaining === 0);
+  const next = s.tiers.find((t) => t.sort > cur.sort);
+  const after = next ? `antes de que suba a ${money(next.price)}` : `y después, solo en puerta${s.door_price ? ` a ${money(s.door_price)}` : ''}`;
+  if (soldOut.length) {
+    const last = soldOut[soldOut.length - 1];
+    return `🔥 La ${last.name} se agotó. Quedan ${cur.remaining} en ${cur.name} ${after}.`;
+  }
+  if (cur.remaining <= 30) return `🔥 Quedan solo ${cur.remaining} en ${cur.name} ${after}.`;
+  return WELCOME[0];
+}
+
+/** Días calendario (hora Argentina) que faltan para el evento. */
+function daysToEvent() {
+  const day = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(d);
+  const a = new Date(day(new Date()));
+  const b = new Date(day(new Date(CONFIG.event.dateISO)));
+  return Math.round((b - a) / 86400000);
+}
+
+/** Modo "últimos días": aviso arriba de todo y en la barra fija de compra. */
+function renderLastDays() {
+  const s = state.status;
+  const el = $('#lastdays');
+  const R = CONFIG.records;
+  const days = daysToEvent();
+  const cur = currentTier();
+  const active = !!cur && s?.sales_open && days >= 0 && days <= R.lastDaysFrom;
+  el.hidden = !active;
+  document.body.classList.toggle('last-days', active);
+  document.body.classList.toggle('last-days-urgent', active && days <= R.urgentDays);
+  if (!active) return;
+  const door = s.door_price ? ` Después, solo en puerta a ${money(s.door_price)}.` : '';
+  let text;
+  if (days === 0) text = `🎄 <b>¡Es hoy!</b> Últimas anticipadas antes de la puerta.${door}`;
+  else if (days === 1) text = `⏳ <b>¡Mañana es la fiesta!</b> Último día para conseguir tu anticipada.${door}`;
+  else text = `⏳ <b>Quedan ${days} días</b> para conseguir tu anticipada.${door}`;
+  el.innerHTML = `${text} <span>Comprar →</span>`;
+  $('#sticky-tier').textContent = days <= 1
+    ? `¡Último día! · ${cur.name} · quedan ${cur.remaining}`
+    : `Últimos ${days} días · ${cur.name} · quedan ${cur.remaining}`;
 }
 
 /** Extras (ej. CONSER) que se anuncian junto a las tandas. */
@@ -906,7 +958,7 @@ async function start() {
   }
 
   if (currentTier() && !new URLSearchParams(location.search).has('orden')) {
-    setTimeout(() => toast(WELCOME[Math.floor(Math.random() * WELCOME.length)], 'hot', 6000), 2500);
+    setTimeout(() => toast(entryMessage(), 'hot', 7000), 2500);
   }
 }
 

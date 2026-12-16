@@ -788,3 +788,25 @@ html, main { overflow-x: clip; }
 .dj-stats .dj-stat b { color: #d6ccff; }
 .dj-extra { font-size: 0.85rem; color: var(--muted); margin-bottom: 12px; }
 .dj-extra b { color: var(--text); }
+
+/* Modo "últimos días" */
+.lastdays {
+  display: block; width: 100%; max-width: 560px; padding: 10px 16px; border-radius: 14px; text-decoration: none;
+  font-size: 0.9rem; line-height: 1.4; color: var(--text);
+  background: linear-gradient(90deg, rgba(245, 196, 81, 0.16), rgba(225, 29, 72, 0.16));
+  border: 1px solid var(--border-strong);
+}
+.lastdays b { color: var(--gold-2); }
+.lastdays span { white-space: nowrap; font-weight: 800; color: var(--gold); margin-left: 4px; }
+.last-days-urgent .lastdays {
+  background: linear-gradient(90deg, rgba(225, 29, 72, 0.35), rgba(225, 29, 72, 0.15));
+  border-color: rgba(255, 77, 109, 0.8); animation: urgent 1.4s ease-in-out infinite;
+}
+.last-days-urgent .lastdays b, .last-days-urgent .lastdays span { color: #fff; }
+.last-days .sticky-buy small { color: var(--gold); font-weight: 700; }
+.last-days-urgent .sticky-buy { border-color: rgba(255, 77, 109, 0.8); }
+.last-days-urgent .sticky-buy small { color: var(--red-2); }
+
+/* Movimiento de la semana */
+.live-week { margin-top: 6px; font-size: 0.85rem; color: var(--muted); }
+.live-week b { color: #4ade80; }
