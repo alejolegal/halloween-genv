@@ -53,6 +53,9 @@ export const CONFIG = {
   // --- Contador público de "personas confirmadas" y récords a superar
   records: {
     showFrom: 100,       // el número se muestra recién desde esta cantidad
+    weeklyFrom: 10,      // "+N se sumaron esta semana" se muestra desde esta cantidad
+    lastDaysFrom: 10,    // modo "últimos días" desde N días antes del evento
+    urgentDays: 3,       // desde N días antes, el aviso se pone rojo
     previousEvent: 'Halloween',
     presale: 300,        // anticipadas vendidas en Halloween (1ra meta)
     attendance: 333,     // asistencia total de Halloween (2da meta)

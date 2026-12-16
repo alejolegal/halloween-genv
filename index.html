@@ -18,7 +18,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,800;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600;700;800&family=Anton&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=11">
+  <link rel="stylesheet" href="css/styles.css?v=12">
 </head>
 
 <body>
@@ -34,6 +34,7 @@
   <main>
     <!-- HERO -->
     <section class="hero">
+      <a href="#tandas" class="lastdays" id="lastdays" hidden></a>
       <p class="hero-kicker reveal"><span class="live-dot"></span> <span data-ev="city">Itá Ibaté</span> · <span data-ev="dateLabel"></span></p>
       <h1 class="hero-title reveal">
         <span class="hero-title-main" data-ev="name">NAVIDAD</span>
@@ -55,6 +56,7 @@
         </div>
         <div class="progress" aria-hidden="true"><span id="live-progress"></span></div>
         <p class="live-msg" id="live-msg">Consultando disponibilidad…</p>
+        <p class="live-week" id="live-week" hidden></p>
       </div>
 
       <!-- Contador de confirmados vs. récords de Halloween -->
@@ -381,6 +383,6 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.js" defer></script>
-  <script type="module" src="js/app.js?v=11"></script>
+  <script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>

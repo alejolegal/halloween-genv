@@ -220,7 +220,7 @@ function demoApi() {
         total_capacity: tiers.reduce((a, t) => a + t.capacity, 0),
         total_sold: tiers.reduce((a, t) => a + t.sold, 0),
         confirmed_total: tiers.reduce((a, t) => a + t.base, 0) + db.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets).filter((t) => t.tier_id !== 98).length,
-        sold_last_24h: 37, last_sale_at: new Date(now() - 4 * 60000).toISOString(),
+        sold_last_24h: 37, joined_last_7d: 23, last_sale_at: new Date(now() - 4 * 60000).toISOString(),
       });
     },
     async createOrder(buyer, attendees, method) {
