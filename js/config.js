@@ -55,8 +55,8 @@ export const CONFIG = {
   groups: {
     enabled: true,
     minPeople: 10,
-    deadlineISO: '2026-12-22T23:59:00-03:00', // después de esta fecha la tarjeta se oculta sola
-    deadlineLabel: 'hasta el 22/12',
+    deadlineISO: '2026-12-24T17:00:00-03:00', // después de esta fecha la tarjeta se oculta sola
+    deadlineLabel: 'hasta el 24/12 a las 17 hs',
   },
 
   // --- Conservadoras (CONSER)
