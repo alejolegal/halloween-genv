@@ -50,7 +50,6 @@ export const CONFIG = {
     },
   ],
 
-  // --- Contador público de "personas confirmadas" y récords a superar
   // --- Pedido de acceso por lista para grupos (va a tu WhatsApp)
   groups: {
     enabled: true,
@@ -65,6 +64,7 @@ export const CONFIG = {
     cutoffLabel: '2:45 hs', // solo informativo (no bloquea ni vence tickets)
   },
 
+  // --- Contador público de "personas confirmadas" y récords a superar
   records: {
     showFrom: 100,       // el número se muestra recién desde esta cantidad
     weeklyFrom: 10,      // "+N se sumaron esta semana" se muestra desde esta cantidad
