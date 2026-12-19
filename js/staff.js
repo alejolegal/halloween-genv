@@ -248,15 +248,19 @@ async function syncQueue() {
 
 function showScanResult(res) {
   const el = $('#scan-result');
-  const kind = res.result === 'ok' ? 'ok' : ['used', 'exists'].includes(res.result) ? 'warn' : 'error';
-  const title = {
+  const conserLate = res.result === 'ok' && /^Conservadora/.test(res.tier || '')
+    && Date.now() > new Date(CONFIG.conser.cutoffISO).getTime();
+  const kind = conserLate ? 'warn' : res.result === 'ok' ? 'ok' : ['used', 'exists'].includes(res.result) ? 'warn' : 'error';
+  const title = conserLate ? `⚠️ CONSER FUERA DE HORARIO` : {
     ok: '✅ ADELANTE',
     used: '⚠️ YA INGRESÓ',
     not_found: '❌ QR NO VÁLIDO',
     not_approved: '⛔ NO HABILITADA',
     exists: 'ℹ️ YA TIENE ENTRADA',
   }[res.result] || '❌ ERROR';
-  const detail = res.result === 'used'
+  const detail = conserLate
+    ? `Pasadas las ${CONFIG.conser.cutoffLabel} el pase vence. Solo vale si estaba en la fila antes de esa hora.`
+    : res.result === 'used'
     ? `Ingresó ${formatDateTime(res.used_at)}`
     : res.result === 'not_approved' ? `Orden ${STATUS_LABEL[res.status] || res.status}` : '';
   el.className = `scan-result is-${kind}`;
