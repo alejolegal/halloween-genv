@@ -375,7 +375,8 @@ function extrasHTML() {
           <div class="progress"><span style="width:${Math.max(pct, 4)}%"></span></div>
           <span class="tier-state hot">🧊 Quedan ${cur.remaining} de ${cur.capacity}${next ? ` · después ${money(next.price)}` : ' · últimos cupos'}</span>
           <button class="btn btn-conser btn-block" type="button" data-buy-conser>Comprar CONSER</button>
-          <small class="tier-save">Requisito: tener tu entrada · Hasta ${CONFIG.conser.maxLiters} L · Ingreso hasta las ${CONFIG.conser.cutoffLabel} · <button type="button" class="link-inline" data-rules>Ver reglamento</button></small>`
+          <small class="tier-save">Requisito: tener tu entrada · Hasta ${CONFIG.conser.maxLiters} L · Ingreso hasta las ${CONFIG.conser.cutoffLabel}</small>
+          <button type="button" class="btn-rules" data-rules>📋 Ver reglamento</button>`
         : '<span class="tier-state">Se agotaron todos los pases</span><span class="stamp">SOLD OUT</span>'}
       </article>`;
   }
@@ -478,6 +479,7 @@ function setMode(mode) {
   $('#qty-box').hidden = c;
   $('#attendees').hidden = c;
   $('#conser-accept').hidden = !c;
+  $('#conser-rules-btn').hidden = !c;
   $('#buy-title').textContent = c ? 'Pase Conservadora 🧊' : 'Tus entradas';
   $('#step-form').querySelector('legend').textContent = c ? 'Tus datos (el DNI tiene que tener una entrada habilitada)' : 'Tus datos (titular de la compra)';
 }

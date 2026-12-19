@@ -821,3 +821,13 @@ html, main { overflow-x: clip; }
 .rules-list { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 10px; }
 .rules-list li { padding: 10px 12px; border-radius: 10px; background: var(--surface); border-left: 3px solid #38bdf8; font-size: 0.88rem; color: var(--muted); }
 .rules-list li b { display: block; color: var(--text); margin-bottom: 2px; }
+
+/* Botón "Ver reglamento" */
+.btn-rules {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 40px; padding: 0 16px;
+  border-radius: 999px; border: 1px solid rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.10);
+  color: #7dd3fc; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: background .2s, transform .15s;
+}
+.btn-rules:hover { background: rgba(56, 189, 248, 0.2); }
+.btn-rules:active { transform: scale(0.97); }
+.btn-rules-form { margin: -4px 0 14px; }

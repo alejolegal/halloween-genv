@@ -54,8 +54,7 @@ export const CONFIG = {
   // --- Conservadoras (CONSER)
   conser: {
     maxLiters: 34,
-    cutoffISO: '2026-12-25T02:45:00-03:00', // después de esta hora el escáner avisa "fuera de horario"
-    cutoffLabel: '2:45 hs',
+    cutoffLabel: '2:45 hs', // solo informativo (no bloquea ni vence tickets)
   },
 
   records: {
