@@ -51,6 +51,14 @@ export const CONFIG = {
   ],
 
   // --- Contador público de "personas confirmadas" y récords a superar
+  // --- Pedido de acceso por lista para grupos (va a tu WhatsApp)
+  groups: {
+    enabled: true,
+    minPeople: 10,
+    deadlineISO: '2026-12-22T23:59:00-03:00', // después de esta fecha la tarjeta se oculta sola
+    deadlineLabel: 'hasta el 22/12',
+  },
+
   // --- Conservadoras (CONSER)
   conser: {
     maxLiters: 34,
