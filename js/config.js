@@ -51,6 +51,13 @@ export const CONFIG = {
   ],
 
   // --- Contador público de "personas confirmadas" y récords a superar
+  // --- Conservadoras (CONSER)
+  conser: {
+    maxLiters: 34,
+    cutoffISO: '2026-12-25T02:45:00-03:00', // después de esta hora el escáner avisa "fuera de horario"
+    cutoffLabel: '2:45 hs',
+  },
+
   records: {
     showFrom: 100,       // el número se muestra recién desde esta cantidad
     weeklyFrom: 10,      // "+N se sumaron esta semana" se muestra desde esta cantidad
