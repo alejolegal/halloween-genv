@@ -358,6 +358,27 @@ function renderLastDays() {
 
 /** Extras (ej. CONSER) que se anuncian junto a las tandas. */
 function extrasHTML() {
+  const list = state.status?.conser || [];
+  if (list.length) {
+    const cur = conserTier();
+    const sold = list.filter((t) => t.remaining === 0);
+    const next = cur && list.find((t) => t.sort > cur.sort);
+    const pct = cur ? Math.round((cur.sold / Math.max(cur.capacity, 1)) * 100) : 100;
+    return `
+      <article class="tier is-extra is-conser-live reveal in ${cur ? 'is-current' : 'is-sold'}">
+        ${cur ? '<span class="tier-live"><i></i> EN VENTA</span>' : ''}
+        <span class="extra-tag">CONSER</span>
+        <h3 class="tier-name">Pase Conservadora</h3>
+        <p class="tier-sub">${cur ? esc(cur.name.replace('Conservadora · ', '')) : 'Agotado'}${sold.length && cur ? ' · la anterior voló' : ''}</p>
+        <p class="tier-price">${money(cur ? cur.price : list[list.length - 1].price)}</p>
+        ${cur ? `
+          <div class="progress"><span style="width:${Math.max(pct, 4)}%"></span></div>
+          <span class="tier-state hot">🧊 Quedan ${cur.remaining} de ${cur.capacity}${next ? ` · después ${money(next.price)}` : ' · últimos cupos'}</span>
+          <button class="btn btn-conser btn-block" type="button" data-buy-conser>Comprar CONSER</button>
+          <small class="tier-save">Requisito: tener tu entrada · <button type="button" class="link-inline" data-rules>Ver reglamento</button></small>`
+        : '<span class="tier-state">Se agotaron todos los pases</span><span class="stamp">SOLD OUT</span>'}
+      </article>`;
+  }
   return (CONFIG.extras || []).filter((x) => x.status === 'soon').map((x) => `
     <article class="tier is-extra reveal in">
       <span class="tier-soon">⏳ PRÓXIMAMENTE</span>
@@ -446,6 +467,35 @@ function showStep(id) {
   $('#modal-buy .modal-box').scrollTop = 0;
 }
 
+// Modo de compra: 'entrada' (tandas) o 'conser' (pase de conservadora)
+const conserTier = () => state.status?.conser?.find((t) => t.id === state.status.conser_current) || null;
+const isConser = () => state.mode === 'conser';
+function subtotal() { return isConser() ? (conserTier()?.price || 0) : allocate(state.qty).total; }
+
+function setMode(mode) {
+  state.mode = mode;
+  const c = mode === 'conser';
+  $('#qty-box').hidden = c;
+  $('#attendees').hidden = c;
+  $('#conser-accept').hidden = !c;
+  $('#buy-title').textContent = c ? 'Pase Conservadora 🧊' : 'Tus entradas';
+  $('#step-form').querySelector('legend').textContent = c ? 'Tus datos (el DNI tiene que tener una entrada habilitada)' : 'Tus datos (titular de la compra)';
+}
+
+async function openConser() {
+  if (!state.status) await loadStatus();
+  if (!state.status?.sales_open || !conserTier()) {
+    toast('No hay pases de conservadora disponibles en este momento', 'info');
+    return;
+  }
+  setMode('conser');
+  state.qty = 1;
+  $('#form-error').textContent = '';
+  renderSummary();
+  showStep('step-form');
+  openModal('modal-buy');
+}
+
 function maxQty() {
   return Math.max(1, Math.min(state.status?.max_per_order || 4, totalRemaining()));
 }
@@ -473,6 +523,7 @@ async function openBuy() {
     } catch { /* sin conexión: seguimos */ }
   }
 
+  setMode('entrada');
   state.qty = Math.min(state.qty, maxQty());
   renderQty();
   $('#form-error').textContent = '';
@@ -508,6 +559,17 @@ function renderAttendees() {
 }
 
 function renderSummary() {
+  if (isConser()) {
+    const t = conserTier();
+    const next = state.status.conser.find((x) => x.sort > (t?.sort ?? 99));
+    $('#buy-tier-label').textContent = t ? `${t.name} · ${money(t.price)} · quedan ${t.remaining}` : '';
+    $('#buy-summary').innerHTML = `
+      <div><span>1 × Pase Conservadora (${esc(t?.name.replace('Conservadora · ', '') || '')})</span><span>${money(t?.price)}</span></div>
+      <div class="summary-total"><span>Total</span><b>${money(t?.price)}</b></div>
+      ${next ? `<small>Quedan ${t.remaining}: después sube a ${money(next.price)}.</small>` : ''}`;
+    $('#pay-rules').innerHTML = payRulesHTML(t?.price || 0);
+    return;
+  }
   const a = allocate(state.qty);
   const cur = currentTier();
   $('#buy-tier-label').textContent = cur ? `${cur.name} · ${money(cur.price)} c/u · quedan ${cur.remaining}` : '';
@@ -552,19 +614,33 @@ function collectForm() {
   return { buyer, attendees, errors };
 }
 
+function collectConser() {
+  const f = $('#step-form');
+  const val = (n) => (f.elements[n]?.value || '').trim();
+  const buyer = { name: val('name'), dni: onlyDigits(val('dni')), phone: onlyDigits(val('phone')), email: val('email') };
+  const errors = [];
+  if (buyer.name.length < 3) errors.push('Ingresá tu nombre y apellido.');
+  if (!/^\d{7,9}$/.test(buyer.dni)) errors.push('Tu DNI debe tener entre 7 y 9 números.');
+  if (!/^\d{8,15}$/.test(buyer.phone)) errors.push('Ingresá un WhatsApp válido.');
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(buyer.email)) errors.push('Ingresá un email válido.');
+  if (!f.elements.accept.checked) errors.push('Tenés que aceptar el reglamento de conservadoras.');
+  return { buyer, attendees: [{ name: buyer.name, dni: buyer.dni }], errors, accept: f.elements.accept.checked };
+}
+
 let pendingPurchase = null;
 
 function onSubmitForm(e) {
   e.preventDefault();
-  const data = collectForm();
+  const data = isConser() ? collectConser() : collectForm();
   if (data.errors.length) {
     $('#form-error').textContent = data.errors[0];
     return;
   }
   $('#form-error').textContent = '';
   pendingPurchase = data;
-  const a = allocate(state.qty);
-  $('#pay-total').innerHTML = `${state.qty} entrada${state.qty > 1 ? 's' : ''} · Total <b>${money(a.total)}</b>`;
+  $('#pay-total').innerHTML = isConser()
+    ? `Pase Conservadora · Total <b>${money(subtotal())}</b>`
+    : `${state.qty} entrada${state.qty > 1 ? 's' : ''} · Total <b>${money(subtotal())}</b>`;
   $('#pay-error').textContent = '';
   updatePayOptions();
   showStep('step-pay');
@@ -573,10 +649,10 @@ function onSubmitForm(e) {
 /** Mercado Pago solo permite 1 entrada por compra. */
 function updatePayOptions() {
   const mp = $('[data-method="mercadopago"]');
-  const blocked = state.qty > 1;
+  const blocked = !isConser() && state.qty > 1;
   mp.disabled = blocked;
   mp.classList.toggle('is-blocked', blocked);
-  const sub = allocate(state.qty).total;
+  const sub = subtotal();
   const mpTotal = mpTotalFor(sub);
   const fee = mpTotal > sub ? ` · <b class="mp-warn">${money(mpTotal)}</b> (incluye comisión MP de ${money(mpTotal - sub)})` : '';
   $('#mp-note').innerHTML = blocked
@@ -610,7 +686,9 @@ async function onChooseMethod(method, btn) {
   btn.classList.add('loading');
   $('#pay-error').textContent = '';
   try {
-    const res = await api.createOrder(pendingPurchase.buyer, pendingPurchase.attendees, method);
+    const res = isConser()
+      ? await api.createConserOrder(pendingPurchase.buyer, method, pendingPurchase.accept)
+      : await api.createOrder(pendingPurchase.buyer, pendingPurchase.attendees, method);
     state.order = { ...res, dni: pendingPurchase.buyer.dni, buyer_name: pendingPurchase.buyer.name, status: 'pending' };
     saveOrder({ code: res.code, dni: pendingPurchase.buyer.dni });
     loadStatus({ silent: false });
@@ -833,7 +911,13 @@ function bindEvents() {
     openBuy();
   });
   $('#sticky-btn').addEventListener('click', openBuy);
-  $('#tiers').addEventListener('click', (e) => e.target.closest('[data-buy]') && openBuy());
+  $('#tiers').addEventListener('click', (e) => {
+    if (e.target.closest('[data-buy]')) openBuy();
+    if (e.target.closest('[data-buy-conser]')) openConser();
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-rules]')) { e.preventDefault(); openModal('modal-rules'); }
+  });
 
   $('#qty-minus').addEventListener('click', () => { state.qty = Math.max(1, state.qty - 1); renderQty(); });
   $('#qty-plus').addEventListener('click', () => { state.qty = Math.min(maxQty(), state.qty + 1); renderQty(); });

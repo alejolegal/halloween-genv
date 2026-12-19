@@ -19,6 +19,10 @@ const ERRORS = {
   DEMASIADAS_PENDIENTES: 'Ya tenés compras pendientes con este WhatsApp. Pagalas o esperá que venzan.',
   MP_NO_DISPONIBLE: 'No pudimos abrir Mercado Pago en este momento. Probá pagar por transferencia o intentá en unos minutos.',
   MONTO_INVALIDO: 'Ingresá un monto válido.',
+  CONSER_SIN_ENTRADA: 'Para comprar la CONSER, tu DNI tiene que tener una entrada habilitada. Comprá tu entrada primero (o esperá a que aprobemos tu transferencia).',
+  CONSER_YA_TIENE: 'Ese DNI ya tiene su pase de conservadora.',
+  CONSER_AGOTADA: 'Se agotaron los pases de conservadora.',
+  REGLAMENTO_NO_ACEPTADO: 'Tenés que aceptar el reglamento de conservadoras.',
   LISTA_NO_ENCONTRADA: 'No encontramos esa lista. Actualizá la página.',
   CUPO_EXCEDIDO: 'La {x} ya está completa con las entradas aprobadas.',
   DNI_YA_APROBADO: 'El DNI {x} ya tiene una entrada aprobada en otra orden.',
@@ -79,6 +83,8 @@ function supabaseApi() {
   return {
     mode: 'supabase',
     salesStatus: () => rpc('xmas_sales_status'),
+    createConserOrder: (buyer, method, accept) =>
+      rpc('xmas_create_conser_order', { p_buyer: buyer, p_method: method, p_accept: !!accept }),
     createOrder: (buyer, attendees, method) =>
       rpc('xmas_create_order', { p_buyer: buyer, p_attendees: attendees, p_method: method }),
     orderStatus: (code, dni) => rpc('xmas_order_status', { p_code: code, p_dni: dni }),
@@ -180,6 +186,8 @@ function demoApi() {
         { id: 1, name: 'Tanda 1', subtitle: 'Preventa', price: 10000, capacity: 100, sort: 1, base: 78 },
         { id: 2, name: 'Tanda 2', subtitle: 'Preventa', price: 12000, capacity: 100, sort: 2, base: 0 },
         { id: 3, name: 'Tanda 3', subtitle: 'Última tanda', price: 15000, capacity: 100, sort: 3, base: 0 },
+        { id: 10, name: 'Conservadora · 1ra tanda', subtitle: 'Pase Conservadora', price: 30000, capacity: 10, sort: 10, base: 7, kind: 'conser' },
+        { id: 11, name: 'Conservadora · 2da tanda', subtitle: 'Pase Conservadora', price: 40000, capacity: 10, sort: 11, base: 0, kind: 'conser' },
       ],
       orders: [],
     };
@@ -210,13 +218,16 @@ function demoApi() {
     mode: 'demo',
     async salesStatus() {
       const db = load();
-      const tiers = db.tiers.filter((t) => t.is_active !== false).map((t) => {
+      const mk = (t) => {
         const sold = t.base + db.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets).filter((x) => x.tier_id === t.id).length;
         return { ...t, sold, reserved: 0, remaining: Math.max(t.capacity - sold, 0) };
-      });
+      };
+      const tiers = db.tiers.filter((t) => t.is_active !== false && !t.kind).map(mk);
+      const conser = db.tiers.filter((t) => t.kind === 'conser').map(mk);
       return delay({
         sales_open: db.settings.sales_open, max_per_order: db.settings.max_per_order, mp_fee_percent: db.settings.mp_fee_percent || 0, tiers,
         current_tier_id: tiers.find((t) => t.remaining > 0)?.id ?? null,
+        conser, conser_current: conser.find((t) => t.remaining > 0)?.id ?? null,
         total_capacity: tiers.reduce((a, t) => a + t.capacity, 0),
         total_sold: tiers.reduce((a, t) => a + t.sold, 0),
         confirmed_total: tiers.reduce((a, t) => a + t.base, 0) + db.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets).filter((t) => t.tier_id !== 98).length,
@@ -235,7 +246,7 @@ function demoApi() {
       if (taken) fail('DNI_YA_REGISTRADO:' + taken.holder_dni);
       db.orders.filter((o) => o.dni === dni && o.status === 'pending').forEach((o) => { o.status = 'cancelled'; });
       const tickets = [];
-      for (const tier of db.tiers) {
+      for (const tier of db.tiers.filter((t) => !t.kind && t.is_active !== false)) {
         let left = tier.capacity - tier.base - used(db, tier.id);
         while (left-- > 0 && tickets.length < attendees.length) {
           const a = attendees[tickets.length];
@@ -257,6 +268,26 @@ function demoApi() {
       db.orders.unshift(order);
       save(db); emit();
       return delay({ code: order.code, total: order.total, quantity: order.quantity, payment_method: method, expires_at: order.expires_at });
+    },
+    async createConserOrder(buyer, method, accept) {
+      const db = load();
+      if (!accept) fail('REGLAMENTO_NO_ACEPTADO');
+      const dni = String(buyer.dni).replace(/\D/g, '');
+      const approved = db.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets);
+      const kindOf = (id) => db.tiers.find((t) => t.id === id)?.kind;
+      if (!approved.some((t) => t.holder_dni === dni && kindOf(t.tier_id) !== 'conser')) fail('CONSER_SIN_ENTRADA');
+      if (approved.some((t) => t.holder_dni === dni && kindOf(t.tier_id) === 'conser')) fail('CONSER_YA_TIENE');
+      const tier = db.tiers.filter((t) => t.kind === 'conser').find((t) => t.capacity - t.base - used(db, t.id) > 0);
+      if (!tier) fail('CONSER_AGOTADA');
+      const pct = method === 'mercadopago' ? Number(db.settings.mp_fee_percent || 0) : 0;
+      const total = pct > 0 ? Math.ceil(tier.price / (1 - pct / 100) / 10) * 10 : tier.price;
+      const hold = method === 'mercadopago' ? db.settings.mp_hold_minutes * 60000 : db.settings.transfer_hold_hours * 3600000;
+      const order = { id: crypto.randomUUID(), code: 'NAV-' + rand(6), buyer_name: buyer.name.trim(), dni, phone: buyer.phone, email: buyer.email,
+        quantity: 1, subtotal: tier.price, surcharge: total - tier.price, total, payment_method: method, status: 'pending',
+        expires_at: new Date(now() + hold).toISOString(), created_at: new Date().toISOString(), admin_note: 'Pase Conservadora',
+        tickets: [{ id: crypto.randomUUID(), code: 'XM' + rand(10), tier_id: tier.id, price: tier.price, seq: 1, holder_name: buyer.name.trim(), holder_dni: dni, used_at: null }] };
+      db.orders.unshift(order); save(db); emit();
+      return delay({ code: order.code, total, quantity: 1, payment_method: method, expires_at: order.expires_at });
     },
     async orderStatus(code, dni) {
       const db = load();
@@ -305,7 +336,7 @@ function demoApi() {
       const db = load();
       const o = db.orders.find((x) => x.id === id);
       if (!force) {
-        for (const tier of db.tiers) {
+        for (const tier of db.tiers.filter((t) => !t.kind && t.is_active !== false)) {
           const mine = o.tickets.filter((t) => t.tier_id === tier.id).length;
           if (mine && tier.base + used(db, tier.id) + mine > tier.capacity) fail('CUPO_EXCEDIDO:' + tier.name);
         }
