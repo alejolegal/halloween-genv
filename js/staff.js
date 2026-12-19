@@ -23,6 +23,7 @@ const state = {
 const isAdmin = () => state.session?.role === 'admin';
 const tierName = (id) => state.tiers.find((t) => t.id === id)?.name
   || ({ 96: 'Lista', 97: 'Invitado', 98: 'Prueba', 99: 'Venta en puerta' }[id]) || `Tanda ${id}`;
+const isConserTier = (id) => state.tiers.find((t) => t.id === id)?.kind === 'conser' || id === 10 || id === 11;
 const listName = (o) => state.lists.find((l) => l.id === o.list_id)?.name || o.admin_note || 'Lista';
 const effStatus = (o) => (o.status === 'pending' && new Date(o.expires_at) <= new Date() ? 'expired' : o.status);
 const DOOR_TIER = 99;
@@ -185,7 +186,7 @@ function switchTab(tab) {
 //  PUERTA
 // ---------------------------------------------------------------------
 function renderDoorStats() {
-  const tickets = allTickets().filter((t) => t.order.status === 'approved');
+  const tickets = allTickets().filter((t) => t.order.status === 'approved' && !isConserTier(t.tier_id));
   $('#door-in').textContent = tickets.filter((t) => t.used_at).length;
   $('#door-total').textContent = tickets.length;
   $('#door-queue').textContent = getQueue().length;
@@ -688,7 +689,8 @@ function exportFullPDF() {
   const W = 297;
   const X = { n: 10, name: 20, dni: 82, type: 104, pay: 124, amount: 156, buyer: 178, phone: 222, order: 246, inAt: 268 };
   const count = (k) => rows.filter((r) => r.type === k).length;
-  const inside = rows.filter((r) => r.inAt).length;
+  const people = rows.filter((r) => !r.type.startsWith('Conservadora'));
+  const inside = people.filter((r) => r.inAt).length;
   const total = rows.reduce((a, r) => a + r.amount, 0);
   const hhmm = (iso) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -698,7 +700,7 @@ function exportFullPDF() {
   doc.text(`${CONFIG.event.name} ${CONFIG.event.edition} ${CONFIG.event.year} · Lista completa de asistentes`, 10, 12);
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
   doc.text(`${CONFIG.event.dateLabel} · ${CONFIG.event.venue} · ${CONFIG.event.city}   |   Emitido: ${new Date().toLocaleString('es-AR')}`, 10, 19);
-  doc.text(`Total personas: ${rows.length}   ·   Ingresaron: ${inside}   ·   ${TYPE_ORDER.map((k) => `${k}: ${count(k)}`).join('   ·   ')}   ·   Recaudado: ${money(total)}`, 10, 25);
+  doc.text(`Total personas: ${people.length}   ·   Conservadoras: ${rows.length - people.length}   ·   Ingresaron: ${inside}   ·   ${TYPE_ORDER.map((k) => `${k}: ${count(k)}`).join('   ·   ')}   ·   Recaudado: ${money(total)}`, 10, 25);
 
   const header = (y) => {
     doc.setFillColor(232, 236, 233); doc.rect(8, y - 4.5, W - 16, 7, 'F');
@@ -927,12 +929,16 @@ function exportCSV() {
 async function renderSummary() {
   const approved = state.orders.filter((o) => o.status === 'approved');
   const pending = state.orders.filter((o) => effStatus(o) === 'pending');
-  const tickets = approved.flatMap((o) => o.tickets || []);
+  const allApproved = approved.flatMap((o) => o.tickets || []);
+  const conserTickets = allApproved.filter((t) => isConserTier(t.tier_id));
+  const tickets = allApproved.filter((t) => !isConserTier(t.tier_id)); // personas (sin conservadoras)
   const rev = (m) => approved.filter((o) => !m || o.payment_method === m).reduce((a, o) => a + o.total, 0);
   const door = approved.filter((o) => o.payment_method === 'door');
   const doorRev = (p) => door.filter((o) => o.door_payment === p).reduce((a, o) => a + o.total, 0);
   const presale = tickets.filter((t) => !INTERNAL_TIERS.includes(t.tier_id));
-  const capacity = state.tiers.filter((t) => !INTERNAL_TIERS.includes(t.id)).reduce((a, t) => a + t.capacity, 0);
+  const capacity = state.tiers.filter((t) => !INTERNAL_TIERS.includes(t.id) && !isConserTier(t.id)).reduce((a, t) => a + t.capacity, 0);
+  const conserCap = state.tiers.filter((t) => isConserTier(t.id)).reduce((a, t) => a + t.capacity, 0);
+  const conserRev = approved.filter((o) => (o.tickets || []).some((t) => isConserTier(t.tier_id))).reduce((a, o) => a + o.total, 0);
   const guests = approved.filter((o) => o.payment_method === 'guest' || (o.payment_method === 'door' && o.door_payment === 'cortesia'));
   const listOrders = approved.filter((o) => o.payment_method === 'list');
 
@@ -950,6 +956,7 @@ async function renderSummary() {
     ['Invitados', guests.length],
     ['Por lista', `${listOrders.length}<small> · ${money(listOrders.reduce((a, o) => a + o.total, 0))}</small>`],
     ['Personas confirmadas', tickets.filter((t) => t.tier_id !== 98).length],
+    ['Conservadoras', `${conserTickets.length}<small>/${conserCap} · ${money(conserRev)}</small>`],
     ['Clientes', new Set(approved.map((o) => o.dni)).size],
   ].map(([k, v]) => `<div class="kpi"><small>${k}</small><b>${v}</b></div>`).join('');
 
