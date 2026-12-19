@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=14">
-  <link rel="stylesheet" href="css/staff.css?v=14">
+  <link rel="stylesheet" href="css/styles.css?v=15">
+  <link rel="stylesheet" href="css/staff.css?v=15">
 </head>
 <body class="staff">
 
@@ -43,6 +43,7 @@
 
     <nav class="st-tabs" role="tablist">
       <button role="tab" data-tab="door" class="active">Puerta</button>
+      <button role="tab" data-tab="conser">Conservadoras <span class="count count-conser" id="count-conser">0</span></button>
       <button role="tab" data-tab="pending" data-admin>Transferencias <span class="count" id="count-pending">0</span></button>
       <button role="tab" data-tab="orders" data-admin>Clientes</button>
       <button role="tab" data-tab="lists" data-admin>Listas</button>
@@ -98,6 +99,19 @@
       </div>
       <h3 class="st-h3">Últimos ingresos</h3>
       <div id="door-recent" class="list"></div>
+    </div>
+
+    <!-- CONSERVADORAS -->
+    <div class="st-view" id="tab-conser" hidden>
+      <div class="door-stats">
+        <div><b id="conser-sold">0</b><small>vendidas</small></div>
+        <div><b id="conser-in">0</b><small>ingresaron</small></div>
+        <div><b id="conser-pend">0</b><small>pendientes de pago</small></div>
+      </div>
+      <div class="filters">
+        <input class="field" id="conser-q" placeholder="Buscar por nombre o DNI…" inputmode="search">
+      </div>
+      <div id="conser-list" class="list"></div>
     </div>
 
     <!-- TRANSFERENCIAS PENDIENTES -->
@@ -202,6 +216,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
-  <script type="module" src="js/staff.js?v=14"></script>
+  <script type="module" src="js/staff.js?v=15"></script>
 </body>
 </html>

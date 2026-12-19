@@ -160,9 +160,39 @@ function allTickets() {
   return state.orders.flatMap((o) => (o.tickets || []).map((t) => ({ ...t, order: o })));
 }
 
+function renderConser() {
+  const box = $('#conser-list');
+  if (!box) return;
+  const all = allTickets().filter((t) => isConserTier(t.tier_id) && ['approved', 'pending'].includes(effStatus(t.order)));
+  const ok = all.filter((t) => t.order.status === 'approved');
+  $('#conser-sold').textContent = ok.length;
+  $('#conser-in').textContent = ok.filter((t) => t.used_at).length;
+  $('#conser-pend').textContent = all.length - ok.length;
+  $('#count-conser').textContent = ok.filter((t) => !t.used_at).length;
+  const q = ($('#conser-q').value || '').trim().toLowerCase();
+  const list = all.filter((t) => !q || `${t.holder_name} ${t.holder_dni}`.toLowerCase().includes(q))
+    .sort((a, b) => a.holder_name.localeCompare(b.holder_name, 'es'));
+  box.innerHTML = list.map((t) => {
+    const approved = t.order.status === 'approved';
+    const entrada = allTickets().find((x) => x.holder_dni === t.holder_dni && !isConserTier(x.tier_id) && x.order.status === 'approved');
+    return `
+      <div class="door-card ${t.used_at ? 'used' : approved ? 'ok' : 'bad'} is-conser">
+        <div>
+          <b>🧊 ${esc(t.holder_name)}</b>
+          <small>DNI ${esc(t.holder_dni)} · ${esc(tierName(t.tier_id).replace('Conservadora · ', ''))} · ${esc(payLabel(t.order))}</small>
+          <small>${entrada ? `🎟️ Entrada ${entrada.used_at ? `✅ ingresó ${formatDateTime(entrada.used_at)}` : 'habilitada · sin ingresar'}` : '⚠️ Sin entrada habilitada'}</small>
+        </div>
+        ${!approved ? '<span class="tag tag-bad">Pendiente de pago</span>'
+          : t.used_at ? `<span class="tag tag-used">Ingresó ${formatDateTime(t.used_at)}</span>`
+            : `<button class="btn btn-primary btn-sm" data-checkin="${esc(t.id)}">Dar ingreso</button>`}
+      </div>`;
+  }).join('') || '<p class="muted">Todavía no hay conservadoras vendidas.</p>';
+}
+
 function renderAll() {
   renderDoorStats();
   renderRecent();
+  renderConser();
   if (isAdmin()) {
     renderPending();
     renderOrders();
@@ -246,21 +276,38 @@ async function syncQueue() {
   refresh();
 }
 
+/** Tickets del mismo DNI vinculados al escaneado: entrada <-> conservadora. */
+function linkedTickets(res) {
+  if (!res.holder_dni) return { entradas: [], conser: [] };
+  const mine = allTickets().filter((t) => t.holder_dni === res.holder_dni && t.order.status === 'approved' && t.id !== res.ticket_id);
+  return { entradas: mine.filter((t) => !isConserTier(t.tier_id)), conser: mine.filter((t) => isConserTier(t.tier_id)) };
+}
+
+function linkedHTML(res) {
+  if (!['ok', 'used'].includes(res.result)) return '';
+  const scannedIsConser = /^Conservadora/.test(res.tier || '');
+  const { entradas, conser } = linkedTickets(res);
+  if (scannedIsConser) {
+    if (!entradas.length) return '<div class="scan-link bad">⚠️ <b>No tiene entrada habilitada</b> con este DNI</div>';
+    return entradas.map((t) => `<div class="scan-link">🎟️ <b>Entrada</b> · ${esc(tierName(t.tier_id))} · ${t.used_at
+      ? `ingresó ${formatDateTime(t.used_at)}` : `<span>sin ingresar</span> <button class="btn btn-sm" type="button" data-scan-checkin="${esc(t.id)}">Dar ingreso</button>`}</div>`).join('');
+  }
+  if (!conser.length) return '';
+  return conser.map((t) => `<div class="scan-link conser">🧊 <b>Tiene CONSER</b> · ${esc(tierName(t.tier_id).replace('Conservadora · ', ''))} · ${t.used_at
+    ? `ingresó ${formatDateTime(t.used_at)}` : `<span>sin ingresar</span> <button class="btn btn-sm" type="button" data-scan-checkin="${esc(t.id)}">Dar ingreso CONSER</button>`}</div>`).join('');
+}
+
 function showScanResult(res) {
   const el = $('#scan-result');
-  const conserLate = res.result === 'ok' && /^Conservadora/.test(res.tier || '')
-    && Date.now() > new Date(CONFIG.conser.cutoffISO).getTime();
-  const kind = conserLate ? 'warn' : res.result === 'ok' ? 'ok' : ['used', 'exists'].includes(res.result) ? 'warn' : 'error';
-  const title = conserLate ? `⚠️ CONSER FUERA DE HORARIO` : {
+  const kind = res.result === 'ok' ? 'ok' : ['used', 'exists'].includes(res.result) ? 'warn' : 'error';
+  const title = {
     ok: '✅ ADELANTE',
     used: '⚠️ YA INGRESÓ',
     not_found: '❌ QR NO VÁLIDO',
     not_approved: '⛔ NO HABILITADA',
     exists: 'ℹ️ YA TIENE ENTRADA',
   }[res.result] || '❌ ERROR';
-  const detail = conserLate
-    ? `Pasadas las ${CONFIG.conser.cutoffLabel} el pase vence. Solo vale si estaba en la fila antes de esa hora.`
-    : res.result === 'used'
+  const detail = res.result === 'used'
     ? `Ingresó ${formatDateTime(res.used_at)}`
     : res.result === 'not_approved' ? `Orden ${STATUS_LABEL[res.status] || res.status}` : '';
   el.className = `scan-result is-${kind}`;
@@ -272,14 +319,16 @@ function showScanResult(res) {
       ${detail ? `<p class="scan-detail">${esc(detail)}</p>` : ''}
       ${res.result === 'ok' ? '<p class="scan-detail">Verificá que el DNI físico coincida</p>' : ''}
       ${res.offline ? '<p class="scan-detail">Modo sin conexión · se sincroniza luego</p>' : ''}
-      <button class="btn btn-block btn-lg" type="button">Siguiente</button>
+      ${linkedHTML(res)}
+      <button class="btn btn-block btn-lg" type="button" data-scan-next>Siguiente</button>
     </div>`;
   el.hidden = false;
   beep(kind);
   renderDoorStats();
   renderRecent();
   clearTimeout(showScanResult.t);
-  showScanResult.t = setTimeout(hideScanResult, kind === 'ok' ? 2500 : 6000);
+  const hasLink = /data-scan-checkin/.test(el.innerHTML);
+  showScanResult.t = setTimeout(hideScanResult, hasLink ? 12000 : kind === 'ok' ? 2500 : 6000);
 }
 function hideScanResult() {
   $('#scan-result').hidden = true;
@@ -346,6 +395,10 @@ function onDoorSearch(e) {
     beep('error');
     return;
   }
+  // Agrupar por persona: primero la entrada y debajo su CONSER
+  matches.sort((a, b) => (a.holder_dni === b.holder_dni
+    ? Number(isConserTier(a.tier_id)) - Number(isConserTier(b.tier_id))
+    : a.holder_name.localeCompare(b.holder_name, 'es')));
   const pendingIds = matches.filter((t) => t.order.status === 'approved' && !t.used_at).map((t) => t.id);
   out.innerHTML = `
     ${pendingIds.length > 1 ? `<button class="btn btn-primary btn-block" data-checkin-all="${pendingIds.join(',')}">Dar ingreso a todas (${pendingIds.length})</button>` : ''}
@@ -353,9 +406,9 @@ function onDoorSearch(e) {
       const st = effStatus(t.order);
       const ok = st === 'approved';
       return `
-        <div class="door-card ${t.used_at ? 'used' : ok ? 'ok' : 'bad'}">
+        <div class="door-card ${t.used_at ? 'used' : ok ? 'ok' : 'bad'} ${isConserTier(t.tier_id) ? 'is-conser' : ''}">
           <div>
-            <b>${esc(t.holder_name)}</b>
+            <b>${isConserTier(t.tier_id) ? '🧊 CONSER · ' : ''}${esc(t.holder_name)}</b>
             <small>DNI ${esc(t.holder_dni)} · ${esc(tierName(t.tier_id))} · ${esc(t.code)}</small>
             ${t.order.dni !== t.holder_dni ? `<small>Comprada por ${esc(t.order.buyer_name)} (${esc(t.order.dni)})</small>` : ''}
           </div>
@@ -1018,7 +1071,18 @@ function bindEvents() {
 
   $('#btn-scan').addEventListener('click', startScanner);
   $('#btn-scan-stop').addEventListener('click', stopScanner);
-  $('#scan-result').addEventListener('click', hideScanResult);
+  $('#scan-result').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-scan-checkin]');
+    if (!b) return hideScanResult();
+    b.disabled = true;
+    try {
+      const r = await doCheckIn({ ticketId: b.dataset.scanCheckin });
+      showScanResult(r);
+    } catch (err) {
+      toast(humanError(err), 'error');
+      b.disabled = false;
+    }
+  });
   $('#door-form').addEventListener('submit', onDoorSearch);
   $('#btn-door-sale').addEventListener('click', openDoorSale);
   $('#btn-door-sale-cancel').addEventListener('click', closeDoorSale);
@@ -1040,6 +1104,14 @@ function bindEvents() {
     }
   });
   $('#door-results').addEventListener('click', onDoorAction);
+  $('#conser-list').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-checkin]');
+    if (!b) return;
+    b.disabled = true;
+    try { showScanResult(await doCheckIn({ ticketId: b.dataset.checkin })); } catch (err) { toast(humanError(err), 'error'); }
+    renderConser();
+  });
+  $('#conser-q').addEventListener('input', debounce(renderConser, 150));
   $('#btn-pdf').addEventListener('click', exportPDF);
 
   $('#pending-list').addEventListener('click', onPendingAction);
