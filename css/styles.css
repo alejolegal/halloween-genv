@@ -831,3 +831,17 @@ html, main { overflow-x: clip; }
 .btn-rules:hover { background: rgba(56, 189, 248, 0.2); }
 .btn-rules:active { transform: scale(0.97); }
 .btn-rules-form { margin: -4px 0 14px; }
+
+/* Acceso por lista para grupos */
+.group-cta {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  margin-top: 18px; padding: 16px 18px; border-radius: var(--radius);
+  background: linear-gradient(90deg, rgba(167, 139, 250, 0.16), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(167, 139, 250, 0.45);
+}
+.group-cta b { font-size: 1rem; }
+.group-cta p { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+.group-cta .btn { flex: 0 0 auto; }
+@media (max-width: 640px) { .group-cta .btn { width: 100%; } }
+.btn-group { background: linear-gradient(135deg, #c4b5fd, #8b5cf6); color: #1e1238; border: 0; box-shadow: 0 10px 30px rgba(139, 92, 246, 0.3); }
+.group-rules { margin: 0 0 12px; padding-left: 18px; color: var(--muted); font-size: 0.84rem; display: grid; gap: 4px; }

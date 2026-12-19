@@ -356,6 +356,55 @@ function renderLastDays() {
     : `Últimos ${days} días · ${cur.name} · quedan ${cur.remaining}`;
 }
 
+// ---------------------------------------------------------------------
+//  Acceso por lista para grupos de 10+ (pedido por WhatsApp)
+// ---------------------------------------------------------------------
+function initGroups() {
+  const G = CONFIG.groups;
+  const card = $('#group-cta');
+  if (!G?.enabled || !card) return;
+  const open = Date.now() < new Date(G.deadlineISO).getTime();
+  card.hidden = !open;
+  if (!open) return;
+  $$('[data-group="min"]').forEach((el) => { el.textContent = G.minPeople; });
+  $$('[data-group="deadline"]').forEach((el) => { el.textContent = G.deadlineLabel; });
+  $('#group-form').qty.min = G.minPeople;
+  $('#group-form').qty.placeholder = `Mínimo ${G.minPeople}`;
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-group-open]')) return;
+    $('#group-form').hidden = false;
+    $('#group-done').hidden = true;
+    $('#group-error').textContent = '';
+    openModal('modal-group');
+  });
+
+  $('#group-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const name = f.name.value.trim();
+    const phone = onlyDigits(f.phone.value);
+    const group = f.group.value.trim();
+    const qty = Math.round(Number(f.qty.value));
+    const note = f.note.value.trim();
+    const err = $('#group-error');
+    if (name.length < 3) return (err.textContent = 'Ingresá tu nombre y apellido.');
+    if (!/^\d{8,15}$/.test(phone)) return (err.textContent = 'Ingresá un WhatsApp válido.');
+    if (group.length < 2) return (err.textContent = 'Poné un nombre para el grupo.');
+    if (!(qty >= G.minPeople)) return (err.textContent = `El acceso por lista es para grupos de ${G.minPeople} o más.`);
+    err.textContent = '';
+    const ev = CONFIG.event;
+    const text = `Hola! 👥 Quiero pedir *acceso por lista* para ${ev.name} ${ev.edition} (${ev.dateLabel} · ${ev.venue}).\n\n` +
+      `• Grupo: ${group}\n• Cantidad: ${qty} personas\n• Organizador: ${name}\n• WhatsApp: ${phone}` +
+      (note ? `\n• Comentario: ${note}` : '') + '\n\n¿Me pasás el precio y cómo pagar? 🎄';
+    const url = `https://wa.me/${CONFIG.whatsappPhone}?text=${encodeURIComponent(text)}`;
+    $('#group-wsp').href = url;
+    f.hidden = true;
+    $('#group-done').hidden = false;
+    if (!window.open(url, '_blank', 'noopener')) location.href = url;
+  });
+}
+
 /** Extras (ej. CONSER) que se anuncian junto a las tandas. */
 function extrasHTML() {
   const list = state.status?.conser || [];
@@ -1025,6 +1074,7 @@ async function start() {
   initDj();
   initMap();
   initOffscreenPause();
+  initGroups();
   bindEvents();
   $('#wanted-cta')?.addEventListener('click', (e) => { e.preventDefault(); openBuy(); });
   if (api.mode === 'demo') toast('Modo demo: los datos son de prueba', 'info', 5000);
