@@ -779,8 +779,11 @@ function showTransfer(o) {
   $('#tr-cvu').textContent = t.cvu;
   $('#tr-holder').textContent = t.holder;
   $('#tr-bank').textContent = `${t.bank} · Cuenta ${t.account}`;
-  const text = `Hola! Hice la transferencia para ${CONFIG.event.name} ${CONFIG.event.edition} 🎄\n\n` +
-    `• Orden: ${o.code}\n• Titular: ${o.buyer_name}\n• DNI: ${o.dni}\n• Entradas: ${o.quantity}\n• Monto: ${money(o.total)}\n\nAdjunto el comprobante.`;
+  const text = isConser()
+    ? `🧊🧊 PASE CONSERVADORA (CONSER) 🧊🧊\nHola! Hice la transferencia de la CONSERVADORA para ${CONFIG.event.name} ${CONFIG.event.edition}\n\n` +
+      `• Orden: ${o.code}\n• Titular: ${o.buyer_name}\n• DNI: ${o.dni}\n• Monto: ${money(o.total)}\n\nAdjunto el comprobante.`
+    : `Hola! Hice la transferencia para ${CONFIG.event.name} ${CONFIG.event.edition} 🎄\n\n` +
+      `• Orden: ${o.code}\n• Titular: ${o.buyer_name}\n• DNI: ${o.dni}\n• Entradas: ${o.quantity}\n• Monto: ${money(o.total)}\n\nAdjunto el comprobante.`;
   $('#tr-wsp').href = `https://wa.me/${CONFIG.whatsappPhone}?text=${encodeURIComponent(text)}`;
   showStep('step-transfer');
   startPolling(); // si el staff aprueba mientras está abierta, se muestran las entradas solas

@@ -133,3 +133,7 @@ details.order summary small { display: block; color: var(--muted); font-size: 0.
 .scan-link.conser { background: rgba(14, 165, 233, 0.35); }
 .scan-link.bad { background: rgba(0, 0, 0, 0.4); }
 .scan-link .btn { margin: 0 !important; background: #fff; color: #062033; border: 0; }
+
+/* Órdenes de conservadora: se distinguen a simple vista */
+.order.is-conser { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.55); border-left: 4px solid #38bdf8; }
+.tag-conser { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #38bdf8; color: #04263a; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.03em; vertical-align: middle; }
