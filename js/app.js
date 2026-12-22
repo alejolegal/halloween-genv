@@ -215,7 +215,7 @@ function renderStatus() {
   const pct = cur ? Math.round(((cur.sold + cur.reserved) / Math.max(cur.capacity, 1)) * 100) : 100;
   $('#live-tier').textContent = soldOut ? 'SOLD OUT' : cur.name;
   $('#live-tier').classList.toggle('is-gift', cur?.sort === 0);
-  const confirmed = s.confirmed_total ?? s.total_sold;
+  const confirmed = (s.confirmed_total ?? s.total_sold) + (Number(CONFIG.records.extra) || 0);
   const showCount = confirmed >= CONFIG.records.showFrom;
   $('#live-sold-wrap').hidden = true; // el número se muestra una sola vez, en el contador del récord
   $('#live-sold').textContent = confirmed.toLocaleString('es-AR');
