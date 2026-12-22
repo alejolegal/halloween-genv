@@ -73,6 +73,7 @@ export const CONFIG = {
     previousEvent: 'Halloween',
     presale: 300,        // anticipadas vendidas en Halloween (1ra meta)
     attendance: 333,     // asistencia total de Halloween (2da meta)
+    extra: 10,           // personas que se suman SOLO al contador público (ingresos por lista fuera del sistema). El panel muestra los números reales.
   },
 
   // --- Links opcionales (dejar '' para ocultarlos)
