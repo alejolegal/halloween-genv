@@ -842,8 +842,15 @@ function orderTicketsHTML(o) {
   return (o.tickets || []).map((t) => `<li>${esc(t.holder_name)} · DNI ${esc(t.holder_dni)} · ${esc(tierName(t.tier_id))} ${money(t.price)}</li>`).join('');
 }
 
+const isConserOrder = (o) => (o.tickets || []).some((t) => isConserTier(t.tier_id));
+const conserTag = (o) => (isConserOrder(o) ? '<span class="tag-conser">🧊 CONSER</span> ' : '');
+
 function approvalMessage(o) {
   const url = `${CONFIG.siteUrl.replace(/\/$/, '')}/?dni=${o.dni}`;
+  if (isConserOrder(o)) {
+    return `Hola ${o.buyer_name.split(' ')[0]}! 🧊 Tu pase de CONSERVADORA (CONSER) para ${CONFIG.event.name} ${CONFIG.event.edition} está HABILITADO.\n\n` +
+      `Orden ${o.code}.\nTu pase con QR: ${url}\n\nRecordá: va junto con tu entrada (mismo DNI), conservadora de hasta ${CONFIG.conser?.maxLiters || 34} L y se respeta el reglamento. ¡Nos vemos!`;
+  }
   return `Hola ${o.buyer_name.split(' ')[0]}! 🎄 Tu pago para ${CONFIG.event.name} ${CONFIG.event.edition} fue APROBADO.\n\n` +
     `Orden ${o.code} · ${o.quantity} entrada(s).\nTus entradas con QR: ${url}\n\nIngreso con DNI físico. ¡Nos vemos!`;
 }
@@ -856,13 +863,13 @@ function renderPending() {
   $('#pending-list').innerHTML = list.length ? list.map((o) => {
     const st = effStatus(o);
     if (state.justApproved.has(o.id) && o.status === 'approved') {
-      return `<div class="order done"><div><b>✅ ${esc(o.code)} aprobada</b><small>${esc(o.buyer_name)} · ${money(o.total)}</small></div>
+      return `<div class="order done ${isConserOrder(o) ? 'is-conser' : ''}"><div><b>✅ ${conserTag(o)}${esc(o.code)} aprobada</b><small>${esc(o.buyer_name)} · ${money(o.total)}</small></div>
         <a class="btn btn-wsp btn-sm" target="_blank" rel="noopener" href="${esc(whatsappLink(o.phone, approvalMessage(o)))}">Avisar por WhatsApp</a></div>`;
     }
     return `
-      <div class="order ${st === 'expired' ? 'expired' : ''}">
+      <div class="order ${st === 'expired' ? 'expired' : ''} ${isConserOrder(o) ? 'is-conser' : ''}">
         <div class="order-head">
-          <b>${esc(o.code)}</b>
+          <b>${conserTag(o)}${esc(o.code)}</b>
           <b class="order-total">${money(o.total)}</b>
         </div>
         <p>${esc(o.buyer_name)} · DNI ${esc(o.dni)} · <a href="${esc(whatsappLink(o.phone, `Hola ${o.buyer_name}, te escribo por tu orden ${o.code} 🎄`))}" target="_blank" rel="noopener">${esc(o.phone)}</a></p>
@@ -936,9 +943,9 @@ function renderOrders() {
   $('#orders-list').innerHTML = list.slice(0, 300).map((o) => {
     const st = effStatus(o);
     return `
-      <details class="order" data-id="${esc(o.id)}" ${open.has(o.id) ? 'open' : ''}>
+      <details class="order ${isConserOrder(o) ? 'is-conser' : ''}" data-id="${esc(o.id)}" ${open.has(o.id) ? 'open' : ''}>
         <summary>
-          <div><b>${esc(o.buyer_name)}</b><small>${esc(o.code)} · DNI ${esc(o.dni)} · ${o.quantity} entr.</small></div>
+          <div><b>${conserTag(o)}${esc(o.buyer_name)}</b><small>${esc(o.code)} · DNI ${esc(o.dni)} · ${isConserOrder(o) ? 'conservadora' : `${o.quantity} entr.`}</small></div>
           <div class="order-side"><span class="pill pill-${st}">${STATUS_LABEL[st]}</span><small>${money(o.total)} · ${esc(payLabel(o))}</small></div>
         </summary>
         <p class="muted">📱 <a href="${esc(whatsappLink(o.phone, ''))}" target="_blank" rel="noopener">${esc(o.phone)}</a> · ✉️ ${esc(o.email)} · ${formatDateTime(o.created_at)}</p>
@@ -947,7 +954,7 @@ function renderOrders() {
         <ul class="order-tickets">${(o.tickets || []).map((t) => `<li>${esc(t.holder_name)} · DNI ${esc(t.holder_dni)} · ${esc(tierName(t.tier_id))} · <code>${esc(t.code)}</code> ${t.used_at ? `· ✅ ingresó ${formatDateTime(t.used_at)} <button class="btn btn-link btn-sm" data-undo="${esc(t.id)}">deshacer</button>` : ''}</li>`).join('')}</ul>
         <div class="order-actions">
           ${o.status === 'pending' ? `<button class="btn btn-primary btn-sm" data-approve="${esc(o.id)}">Aprobar</button><button class="btn btn-ghost btn-sm" data-reject="${esc(o.id)}">Rechazar</button>` : ''}
-          ${o.status === 'approved' ? `<a class="btn btn-wsp btn-sm" target="_blank" rel="noopener" href="${esc(whatsappLink(o.phone, approvalMessage(o)))}">Reenviar entradas</a>` : ''}
+          ${o.status === 'approved' ? `<a class="btn btn-wsp btn-sm" target="_blank" rel="noopener" href="${esc(whatsappLink(o.phone, approvalMessage(o)))}">${isConserOrder(o) ? 'Reenviar pase CONSER' : 'Reenviar entradas'}</a>` : ''}
         </div>
       </details>`;
   }).join('') || '<p class="muted">Sin resultados.</p>';
