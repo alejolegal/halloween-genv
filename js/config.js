@@ -22,7 +22,7 @@ export const CONFIG = {
     city: 'Itá Ibaté, Corrientes',
     dressCode: 'Toque navideño: rojo, blanco, verde o dorado',
     collab: ['ALEJO LEGAL', 'GEN V'],
-    venueChangeVideo: 'VIDEO_URL', // video de Instagram anunciando el cambio de sede
+    venueChangeVideo: 'https://www.instagram.com/p/DhTdiDUSi1X/', // video de Instagram anunciando el cambio de sede
   },
 
   // --- Transferencia bancaria (habilitación manual desde el panel)
