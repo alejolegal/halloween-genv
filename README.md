@@ -49,7 +49,7 @@ y cobros con **Mercado Pago** o **transferencia**.
   organizador con los datos del grupo (se oculta solo al vencer la fecha límite).
 - **Secciones del evento**: DJ Juanka Cassane (Spotify Wrapped 2026), "el triple de lo que fue en Halloween",
   aviso de cambio de sede (Casino de Prefectura) con link al video de Instagram, meme "Se busca" y preguntas frecuentes.
-- **Acceso oculto al panel**: 3 toques seguidos sobre "ALEJO LEGAL × GEN V" en el pie de página
+- **Acceso oculto al panel**: 3 toques seguidos sobre "GEN V" en el pie de página ("HAVANNA CLUB × ALEJO LEGAL × GEN V")
   (o directo `/staff.html`).
 
 ### Panel de staff (`staff.html`)
