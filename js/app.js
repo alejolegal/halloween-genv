@@ -1061,11 +1061,12 @@ function initDj() {
 //  Cambio de sede
 // ---------------------------------------------------------------------
 function initVenueChange() {
-  const a = $('#venue-video');
   const url = CONFIG.event.venueChangeVideo;
-  if (!a) return;
-  if (url && url.startsWith('http')) a.href = url;
-  else a.hidden = true;
+  const ok = url && url.startsWith('http');
+  $$('#venue-video, [data-venue-video]').forEach((a) => {
+    if (ok) a.href = url;
+    else a.hidden = true;
+  });
 }
 
 // ---------------------------------------------------------------------
