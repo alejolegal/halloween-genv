@@ -1,7 +1,7 @@
 # 🎄 NAVIDAD · Gen V Christmas Edition
 
 Venta de anticipadas, control de ingreso y panel del staff para la fiesta de Navidad
-(24/12 · Club Rana · Itá Ibaté).
+(24/12 · Casino de Prefectura · Itá Ibaté).
 
 Web estática (HTML + CSS + JS, publicada en **Vercel**), con base de datos en **Supabase**
 y cobros con **Mercado Pago** o **transferencia**.
@@ -48,8 +48,8 @@ y cobros con **Mercado Pago** o **transferencia**.
 - **"¿Venís con tu grupo de 10 o más?"**: pedido de acceso por lista que abre el WhatsApp del
   organizador con los datos del grupo (se oculta solo al vencer la fecha límite).
 - **Secciones del evento**: DJ Juanka Cassane (Spotify Wrapped 2026), "el triple de lo que fue en Halloween",
-  plano de Club Rana hecho con código (cada sector se puede tocar), meme "Se busca" y preguntas frecuentes.
-- **Acceso oculto al panel**: 3 toques seguidos sobre "ALEJO LEGAL × CLUB RANA × GEN V" en el pie de página
+  aviso de cambio de sede (Casino de Prefectura) con link al video de Instagram, meme "Se busca" y preguntas frecuentes.
+- **Acceso oculto al panel**: 3 toques seguidos sobre "ALEJO LEGAL × GEN V" en el pie de página
   (o directo `/staff.html`).
 
 ### Panel de staff (`staff.html`)

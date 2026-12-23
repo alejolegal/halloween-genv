@@ -1058,24 +1058,14 @@ function initDj() {
 }
 
 // ---------------------------------------------------------------------
-//  Plano del lugar
+//  Cambio de sede
 // ---------------------------------------------------------------------
-const ZONES = {
-  stage: '<b>Escenario nuevo</b> con cabina del DJ, arco de luces y 2 torres de iluminación.',
-  floor: '<b>Pista general</b> rodeada por 4 torres de iluminación. Acá pasa todo.',
-  wc: '<b>Baños</b> de hombres y mujeres, al costado de la pista.',
-  bar: '<b>Barra</b> junto al ingreso, para que no pierdas tiempo.',
-  entry: '<b>Ingreso</b>: mostrá tu QR o tu DNI y entrás en segundos.',
-};
-function initMap() {
-  const map = $('#venue-map');
-  if (!map) return;
-  map.addEventListener('click', (e) => {
-    const z = e.target.closest('[data-zone]');
-    if (!z) return;
-    $$('.zone', map).forEach((el) => el.classList.toggle('active', el === z));
-    $('#map-info').innerHTML = ZONES[z.dataset.zone] || '';
-  });
+function initVenueChange() {
+  const a = $('#venue-video');
+  const url = CONFIG.event.venueChangeVideo;
+  if (!a) return;
+  if (url && url.startsWith('http')) a.href = url;
+  else a.hidden = true;
 }
 
 // ---------------------------------------------------------------------
@@ -1087,7 +1077,7 @@ async function start() {
   initSnow();
   initReveal();
   initDj();
-  initMap();
+  initVenueChange();
   initOffscreenPause();
   initGroups();
   bindEvents();

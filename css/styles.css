@@ -857,3 +857,12 @@ html, main { overflow-x: clip; }
 .pay-fee-tag { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 6px; background: rgba(0, 158, 227, 0.18); color: #5fc8f5; font-size: 0.7rem; font-weight: 700; vertical-align: middle; }
 .cash-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 0.85rem; line-height: 1.4; background: rgba(250, 204, 21, 0.08); border: 1px dashed rgba(250, 204, 21, 0.55); }
 .cash-info .btn { flex: none; }
+
+/* Aviso de cambio de sede */
+.venue-change { max-width: 640px; margin: 0 auto; text-align: center; padding: 28px 22px; border-radius: var(--radius); background: linear-gradient(160deg, rgba(220, 38, 38, 0.16), rgba(250, 204, 21, 0.08)); border: 1px solid rgba(250, 204, 21, 0.45); }
+.venue-change-tag { display: inline-block; padding: 4px 12px; border-radius: 999px; background: #dc2626; color: #fff; font-weight: 800; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 12px; }
+.venue-change h2 { margin: 0 0 10px; }
+.venue-change h2 span { color: var(--gold-2); }
+.venue-change p { color: var(--muted); margin: 0 auto 18px; max-width: 46ch; }
+.btn-ig { background: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af); color: #fff; border: 0; }
+.btn-ig:hover { filter: brightness(1.08); }
