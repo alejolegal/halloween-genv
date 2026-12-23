@@ -418,7 +418,8 @@ function extrasHTML() {
         ${cur ? '<span class="tier-live"><i></i> EN VENTA</span>' : ''}
         <span class="extra-tag">CONSER</span>
         <h3 class="tier-name">Pase Conservadora</h3>
-        <p class="tier-sub">${cur ? esc(cur.name.replace('Conservadora · ', '')) : 'Agotado'}${sold.length && cur ? ' · la anterior voló' : ''}</p>
+        <p class="tier-sub">${cur ? esc(cur.name.replace('Conservadora · ', '')) : 'Agotado'}</p>
+        ${cur ? sold.map((t) => `<p class="conser-soldout"><s>${esc(t.name.replace('Conservadora · ', ''))} · ${money(t.price)}</s> <b>SOLD OUT</b></p>`).join('') : ''}
         <p class="tier-price">${money(cur ? cur.price : list[list.length - 1].price)}</p>
         ${cur ? `
           <div class="progress"><span style="width:${Math.max(pct, 4)}%"></span></div>
