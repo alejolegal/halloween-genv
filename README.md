@@ -176,9 +176,9 @@ Los cambios en la rama `main` se publican solos en Vercel.
 
 ## Mercado Pago: comisión y cuotas
 
-- **Comisión**: 6,29% + IVA = **7,61%** (cobro al instante). Se carga en Panel → Resumen → *Recargo por
+- **Comisión**: 6,29% + IVA = 7,61%, más la retención de IIBB Corrientes (2,5%). El recargo al cliente está en **+10%** (cobro al instante); en el panel se carga ese % y la base guarda el equivalente (9,09). Se carga en Panel → Resumen → *Recargo por
   pagar con Mercado Pago*. La web la suma solo a quien paga con MP y le explica que es la comisión de la app.
-  El cálculo es `precio ÷ (1 − 7,61%)`, redondeado a $10 para arriba, así **te llega el precio completo**.
+  El cálculo es `precio ÷ (1 − recargo%)`, redondeado a $10 para arriba, así **te llega el precio completo**.
 - **Cuotas**: en la cuenta de Mercado Pago está **desactivado "cuotas sin interés"**, así que **el interés lo
   paga el cliente** con su tarjeta y a vos te llega lo mismo que en un pago. ⚠️ **No tocar "Aplicar ajustes"** en el
   simulador de costos de Mercado Pago: puede volver a activar cuotas sin interés, y ese costo lo pagaría tu cuenta.

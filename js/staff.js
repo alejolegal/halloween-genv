@@ -1040,19 +1040,24 @@ async function renderSummary() {
   try {
     const s = await api.getSettings();
     $('#sales-open').checked = !!s?.sales_open;
-    if (document.activeElement !== $('#mp-fee')) $('#mp-fee').value = Number(s?.mp_fee_percent || 0);
+    if (document.activeElement !== $('#mp-fee')) $('#mp-fee').value = toMarkup(Number(s?.mp_fee_percent || 0));
     if (document.activeElement !== $('#door-price')) $('#door-price').value = Number(s?.door_price || 0);
     renderFeePreview();
   } catch { /* noop */ }
 }
 
+// En el panel se carga el recargo que paga el cliente (+10% = precio × 1,10).
+// La base guarda el equivalente "hacia adentro" (precio ÷ (1 − p)), que da exactamente ese total.
+const toMarkup = (p) => (p > 0 ? Math.round((1 / (1 - p / 100) - 1) * 1000) / 10 : 0);
+const fromMarkup = (m) => (m > 0 ? Math.round((1 - 1 / (1 + m / 100)) * 10000) / 100 : 0);
+
 function renderFeePreview() {
-  const pct = Number(String($('#mp-fee').value).replace(',', '.')) || 0;
+  const pct = fromMarkup(Number(String($('#mp-fee').value).replace(',', '.')) || 0);
   const sold = (id) => state.orders.filter((o) => o.status === 'approved').flatMap((o) => o.tickets || []).filter((t) => t.tier_id === id).length;
   const base = state.tiers.find((t) => sold(t.id) < t.capacity)?.price || state.tiers[0]?.price || 10000;
   const total = pct > 0 ? Math.ceil(base / (1 - pct / 100) / 10) * 10 : base;
   $('#mp-fee-preview').textContent = pct > 0
-    ? `Ej.: entrada de ${money(base)} → el cliente paga ${money(total)} con Mercado Pago. Después de la comisión de ${pct}% te quedan ≈ ${money(Math.round(total * (1 - pct / 100)))}.`
+    ? `Ej.: entrada de ${money(base)} → el cliente paga ${money(total)} con Mercado Pago (+${money(total - base)}). Después de la comisión (7,61%) y la retención de IIBB Corrientes (2,5%) te quedan ≈ ${money(Math.round(total * (1 - 0.1011)))}.`
     : 'Sin recargo: el cliente paga el mismo precio y la comisión de Mercado Pago la absorbés vos.';
 }
 
@@ -1136,9 +1141,9 @@ function bindEvents() {
   $('#mp-fee').addEventListener('input', renderFeePreview);
   $('#mp-fee-save').addEventListener('click', async () => {
     const v = Number(String($('#mp-fee').value).replace(',', '.'));
-    if (!(v >= 0 && v < 30)) return toast('Ingresá un porcentaje entre 0 y 29,99', 'error');
+    if (!(v >= 0 && v <= 40)) return toast('Ingresá un porcentaje entre 0 y 40', 'error');
     try {
-      await api.updateSettings({ mp_fee_percent: v });
+      await api.updateSettings({ mp_fee_percent: fromMarkup(v) });
       toast(v ? `Recargo de Mercado Pago: ${v}%` : 'Mercado Pago sin recargo', 'success');
     } catch (err) {
       toast(humanError(err), 'error');

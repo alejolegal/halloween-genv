@@ -634,14 +634,15 @@ function renderSummary() {
 
 /** Reglas de pago visibles ANTES de pagar: transferencia sin recargo, MP con comisión de la app. */
 function payRulesHTML(subtotal) {
-  const pct = Number(state.status?.mp_fee_percent || 0);
+  const pct = mpMarkupPct();
   const mp = pct > 0
-    ? `se suma la <b>comisión que cobra Mercado Pago (${pct.toLocaleString('es-AR')}%)</b>: no es un cargo nuestro${state.qty === 1 ? ` (en esta compra: ${money(mpTotalFor(subtotal) - subtotal)})` : ''}.`
+    ? `se suma una <b>comisión de Mercado Pago del ${pct.toLocaleString('es-AR')}%</b>: no es un cargo nuestro${state.qty === 1 ? ` (en esta compra: ${money(mpTotalFor(subtotal) - subtotal)})` : ''}.`
     : 'sin recargo.';
   return `
     <b>Antes de pagar</b>
-    <p>🏦 <b>Transferencia: sin recargo.</b> Tu entrada se habilita cuando validamos el comprobante; si lo mandás por WhatsApp apenas transferís, suele ser en minutos.</p>
-    <p>📱 <b>Mercado Pago:</b> entrada al instante y de a <b>1 entrada por compra</b>; ${mp}</p>`;
+    <p>🏦 <b>Transferencia (recomendada): sin recargo.</b> Tu entrada se habilita cuando validamos el comprobante; si lo mandás por WhatsApp apenas transferís, suele ser en minutos.</p>
+    <p>📱 <b>Mercado Pago:</b> entrada al instante y de a <b>1 entrada por compra</b>; ${mp}</p>
+    <p>💵 <b>Efectivo:</b> escribinos por WhatsApp y lo coordinamos.</p>`;
 }
 
 function collectForm() {
@@ -706,25 +707,35 @@ function updatePayOptions() {
   mp.classList.toggle('is-blocked', blocked);
   const sub = subtotal();
   const mpTotal = mpTotalFor(sub);
-  const fee = mpTotal > sub ? ` · <b class="mp-warn">${money(mpTotal)}</b> (incluye comisión MP de ${money(mpTotal - sub)})` : '';
+  const fee = mpTotal > sub ? ` · <b class="mp-warn">${money(mpTotal)}</b> (incluye comisión de Mercado Pago: ${money(mpTotal - sub)})` : '';
   $('#mp-note').innerHTML = blocked
     ? `<b class="mp-warn">Con Mercado Pago se compra de a 1 entrada.</b> Para ${state.qty} entradas elegí transferencia, o volvé y comprá de a una.`
     : `Tarjeta, débito o dinero en cuenta · <em>entrada al instante</em>${fee}`;
-  $('#tr-note').innerHTML = `CVU / alias · <b class="mp-warn">${money(sub)}</b> · sin recargo · se habilita al validar el comprobante`;
+  $('#tr-note').innerHTML = `CVU / alias · <b class="mp-warn">${money(sub)}</b> · <em>sin recargo</em> · se habilita al validar el comprobante`;
+  const pctTag = mpMarkupPct();
+  $('#mp-fee-tag').hidden = pctTag <= 0;
+  $('#mp-fee-tag').textContent = `+${pctTag.toLocaleString('es-AR')}% comisión MP`;
+  $('#cash-wsp').href = `https://wa.me/${CONFIG.whatsappPhone}?text=${encodeURIComponent(`Hola! Quiero comprar ${isConser() ? 'el pase de conservadora (CONSER)' : `${state.qty} entrada(s)`} para ${CONFIG.event.name} ${CONFIG.event.edition} y pagar en efectivo 💵`)}`;
 
   // Cartel: el recargo es la comisión de Mercado Pago, no un cargo del organizador
   const info = $('#mp-fee-info');
-  const pct = Number(state.status?.mp_fee_percent || 0);
+  const pct = mpMarkupPct();
   info.hidden = blocked || pct <= 0;
   if (!info.hidden) {
     info.innerHTML = `<b>ℹ️ ¿Por qué cuesta más con Mercado Pago?</b>
-      Mercado Pago cobra una comisión del <b>${pct.toLocaleString('es-AR')}%</b> (incluye IVA) por cada pago.
-      Ese costo se suma solo al pagar con Mercado Pago (${money(mpTotal - sub)} en tu compra): <b>no es un cargo del organizador</b>.
-      Pagando por transferencia abonás ${money(sub)}, sin recargo.`;
+      Pagando con Mercado Pago se suma una <b>comisión de Mercado Pago del ${pct.toLocaleString('es-AR')}%</b>
+      (${money(mpTotal - sub)} en tu compra): <b>no es un cargo del organizador</b>.
+      Pagando por <b>transferencia</b> abonás ${money(sub)}, sin recargo.`;
   }
 }
 
 /** Mismo cálculo que la base: recargo para recibir el precio completo tras la comisión de MP. */
+/** Recargo que ve el cliente, en % sobre el precio (la base guarda el % "hacia adentro"). */
+function mpMarkupPct() {
+  const p = Number(state.status?.mp_fee_percent || 0);
+  return p > 0 ? Math.round((1 / (1 - p / 100) - 1) * 1000) / 10 : 0;
+}
+
 function mpTotalFor(subtotal) {
   const pct = Number(state.status?.mp_fee_percent || 0);
   if (pct <= 0) return subtotal;
