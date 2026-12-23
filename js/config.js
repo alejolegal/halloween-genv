@@ -18,10 +18,11 @@ export const CONFIG = {
     dateISO: '2026-12-24T23:59:00-03:00',
     dateLabel: '24 de diciembre',
     timeLabel: '23:59 hs',
-    venue: 'Club Rana',
+    venue: 'Casino de Prefectura',
     city: 'Itá Ibaté, Corrientes',
     dressCode: 'Toque navideño: rojo, blanco, verde o dorado',
-    collab: ['ALEJO LEGAL', 'CLUB RANA', 'GEN V'],
+    collab: ['ALEJO LEGAL', 'GEN V'],
+    venueChangeVideo: 'VIDEO_URL', // video de Instagram anunciando el cambio de sede
   },
 
   // --- Transferencia bancaria (habilitación manual desde el panel)
