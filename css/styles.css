@@ -850,3 +850,10 @@ html, main { overflow-x: clip; }
 .conser-soldout { margin: 2px 0 6px; font-size: 0.82rem; color: var(--muted, #9aa); display: flex; align-items: center; gap: 8px; }
 .conser-soldout s { opacity: 0.75; }
 .conser-soldout b { padding: 2px 8px; border-radius: 6px; background: #dc2626; color: #fff; font-size: 0.7rem; letter-spacing: 0.06em; transform: rotate(-3deg); display: inline-block; }
+
+/* Transferencia recomendada, etiqueta de comisión MP y cartel de efectivo */
+.pay-option.is-recommended { position: relative; border-color: rgba(34, 197, 94, 0.7); background: rgba(34, 197, 94, 0.08); margin-top: 10px; }
+.pay-badge { position: absolute; top: -10px; right: 12px; padding: 2px 9px; border-radius: 999px; background: #22c55e; color: #052e16; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.05em; }
+.pay-fee-tag { display: inline-block; margin-left: 4px; padding: 1px 7px; border-radius: 6px; background: rgba(0, 158, 227, 0.18); color: #5fc8f5; font-size: 0.7rem; font-weight: 700; vertical-align: middle; }
+.cash-info { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; padding: 12px 14px; border-radius: var(--radius-sm); font-size: 0.85rem; line-height: 1.4; background: rgba(250, 204, 21, 0.08); border: 1px dashed rgba(250, 204, 21, 0.55); }
+.cash-info .btn { flex: none; }
