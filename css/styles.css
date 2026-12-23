@@ -868,3 +868,12 @@ html, main { overflow-x: clip; }
 .venue-change p { color: var(--muted); margin: 0 auto 18px; max-width: 46ch; }
 .btn-ig { background: linear-gradient(45deg, #f58529, #dd2a7b 50%, #8134af); color: #fff; border: 0; }
 .btn-ig:hover { filter: brightness(1.08); }
+
+/* Aviso de cambio de sede arriba de las entradas */
+.venue-alert { display: flex; gap: 12px; align-items: flex-start; max-width: 720px; margin: 0 auto 22px; padding: 14px 16px; border-radius: var(--radius-sm); text-align: left; background: linear-gradient(120deg, rgba(220, 38, 38, 0.18), rgba(250, 204, 21, 0.08)); border: 1px solid rgba(250, 204, 21, 0.5); font-size: 0.92rem; line-height: 1.45; }
+.venue-alert-ico { font-size: 1.6rem; line-height: 1; }
+.venue-alert b span, .venue-alert-sm span { color: var(--gold-2); }
+.venue-alert p { margin: 4px 0 6px; color: var(--muted); }
+.venue-alert p b { color: var(--text); }
+.venue-alert a { color: #f9a8d4; font-weight: 700; text-decoration: none; }
+.venue-alert-sm { display: block; margin: 0 0 12px; padding: 10px 12px; font-size: 0.85rem; }
