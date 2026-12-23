@@ -31,12 +31,14 @@ function fillEventTexts() {
     const v = CONFIG.event[el.dataset.ev];
     if (v) el.textContent = v;
   });
-  $('#footer-collab').textContent = CONFIG.event.collab.join(' × ');
+  const collab = CONFIG.event.collab;
+  $('#footer-collab').innerHTML = collab.slice(0, -1).map((n) => `${esc(n)} × `).join('') +
+    `<span id="staff-door">${esc(collab[collab.length - 1])}</span>`;
 
-  // Acceso oculto al panel: 3 toques seguidos sobre los nombres del pie de página
+  // Acceso oculto al panel: 3 toques seguidos sobre "GEN V" en el pie de página
   let taps = 0;
   let tapTimer = null;
-  $('#footer-collab').addEventListener('click', () => {
+  $('#staff-door').addEventListener('click', () => {
     taps += 1;
     clearTimeout(tapTimer);
     if (taps >= 3) { taps = 0; location.href = 'staff.html'; return; }

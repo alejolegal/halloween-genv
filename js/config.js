@@ -21,7 +21,7 @@ export const CONFIG = {
     venue: 'Casino de Prefectura',
     city: 'Itá Ibaté, Corrientes',
     dressCode: 'Toque navideño: rojo, blanco, verde o dorado',
-    collab: ['ALEJO LEGAL', 'GEN V'],
+    collab: ['HAVANNA CLUB', 'ALEJO LEGAL', 'GEN V'], // el último (GEN V) abre el panel con 3 toques
     venueChangeVideo: 'https://www.instagram.com/p/DhTdiDUSi1X/', // video de Instagram anunciando el cambio de sede
   },
 
