@@ -7,6 +7,15 @@ import { $, $$, esc, money, onlyDigits, toast, formatDateTime, timeAgo, whatsapp
 
 const CACHE_KEY = 'xmas_door_cache_v1';
 const QUEUE_KEY = 'xmas_door_queue_v1';
+const SALES_KEY = 'xmas_door_sales_queue_v1'; // ventas en puerta hechas sin internet
+const PROFILE_KEY = 'xmas_staff_offline_profile_v1'; // para abrir el panel sin internet
+const NET_TIMEOUT = 5000;
+const isNetErr = (err) => /fetch|network|load failed|timeout|offline|internet/i.test(String(err?.message || err || ''));
+// Wifi conectado pero sin internet: después de un fallo, los siguientes ingresos van directo al modo offline
+let netDownUntil = 0;
+const noNet = () => !navigator.onLine || Date.now() < netDownUntil || !!state.session?.offline;
+const markNetDown = () => { netDownUntil = Date.now() + 60000; };
+const withTimeout = (p, ms = NET_TIMEOUT) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
 const state = {
   session: null,
@@ -66,9 +75,61 @@ function beep(kind) {
 async function init() {
   bindEvents();
   updateNet();
-  state.session = await api.getSession().catch(() => null);
-  if (state.session?.role) showApp();
-  else showLogin(state.session && !state.session.role ? 'Tu usuario no tiene permisos de staff.' : '');
+  registerSW();
+  let netFail = !navigator.onLine;
+  if (!netFail) {
+    state.session = await withTimeout(api.getSession()).catch((err) => { netFail = isNetErr(err) || true; return null; });
+  }
+  if (state.session?.role) { saveProfile(state.session); return showApp(); }
+  // Sin internet: se usa el último usuario que ingresó en esta compu
+  const prof = loadProfile();
+  // Sesión vencida + wifi sin internet: getSession devuelve vacío sin error -> comprobar conexión real
+  if (!netFail && !state.session && prof) netFail = !(await reachable());
+  if (netFail && prof) {
+    state.session = { ...prof, offline: true };
+    toast('Sin internet: usando los datos guardados en este equipo', 'info', 6000);
+    return showApp();
+  }
+  showLogin(state.session && !state.session.role ? 'Tu usuario no tiene permisos de staff.'
+    : netFail ? 'Sin internet. Para usar el panel sin conexión, primero hay que ingresar una vez con internet en este equipo.' : '');
+}
+
+async function reachable() {
+  try {
+    await withTimeout(fetch(`${CONFIG.supabaseUrl}/auth/v1/health`, { headers: { apikey: CONFIG.supabaseAnonKey }, cache: 'no-store' }), 4000);
+    return true;
+  } catch { return false; }
+}
+
+function saveProfile(s) {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify({ role: s.role, name: s.name, at: Date.now() })); } catch { /* noop */ }
+}
+function loadProfile() {
+  try { return JSON.parse(localStorage.getItem(PROFILE_KEY)); } catch { return null; }
+}
+
+/** Se abrió sin internet: cuando vuelve la conexión, recupera la sesión real y sincroniza. */
+async function tryResumeSession(loud = false) {
+  const s = await withTimeout(api.getSession()).catch(() => null);
+  if (s?.role) {
+    state.session = s;
+    saveProfile(s);
+    netDownUntil = 0;
+    try { unsubscribe = api.subscribe(debounce(refresh, 800)); } catch { /* noop */ }
+    toast('☁️ Volvió internet: sincronizando…', 'info');
+    await syncQueue();
+    return true;
+  }
+  if (loud && s === null && navigator.onLine) {
+    toast('Volvió internet. Si no sincroniza, cerrá sesión y volvé a ingresar.', 'info', 8000);
+  }
+  renderOffline();
+  return false;
+}
+
+function registerSW() {
+  if (!('serviceWorker' in navigator) || api.mode === 'demo') return;
+  navigator.serviceWorker.register('sw.js').catch((err) => console.warn('sw', err));
 }
 
 function showLogin(msg = '') {
@@ -90,6 +151,7 @@ async function onLogin(e) {
       await api.signOut();
       throw new Error('NO_AUTORIZADO');
     }
+    saveProfile(state.session);
     f.reset();
     showApp();
   } catch (err) {
@@ -109,17 +171,27 @@ async function showApp() {
 
   loadCache();
   renderAll();
-  await refresh();
-  unsubscribe = api.subscribe(debounce(refresh, 800));
-  refreshTimer = setInterval(refresh, 30000);
+  renderOffline();
+  if (!state.session.offline) {
+    await refresh();
+    try { unsubscribe = api.subscribe(debounce(refresh, 800)); } catch { /* sin internet */ }
+  }
+  refreshTimer = setInterval(async () => {
+    if (state.session?.offline) { if (navigator.onLine) await tryResumeSession(); return; }
+    const ok = await refresh();
+    if (ok && (getQueue().length || getSalesQueue().length)) syncQueue();
+  }, 30000);
   syncQueue();
 }
 
 async function logout() {
+  if ((getQueue().length || getSalesQueue().length)
+    && !confirm('Hay ingresos o ventas sin sincronizar en este equipo. Si cerrás sesión se van a sincronizar recién cuando vuelvas a entrar. ¿Cerrar igual?')) return;
+  try { localStorage.removeItem(PROFILE_KEY); } catch { /* noop */ }
   stopScanner();
   unsubscribe?.();
   clearInterval(refreshTimer);
-  await api.signOut();
+  await api.signOut().catch(() => {});
   state.session = null;
   showLogin();
 }
@@ -128,30 +200,74 @@ async function logout() {
 //  Datos
 // ---------------------------------------------------------------------
 async function refresh() {
+  if (!navigator.onLine || state.session?.offline) { renderOffline(); return false; }
   try {
-    const [orders, tiers, lists] = await Promise.all([
+    const [orders, tiers, lists] = await withTimeout(Promise.all([
       api.listOrders(), api.listTiers(), isAdmin() ? api.listLists().catch(() => []) : [],
-    ]);
+    ]), 20000);
+    // Los ingresos hechos sin internet que todavía no subieron se mantienen marcados
+    const pending = new Map(getQueue().map((q) => [q.ticketId, q.at]));
+    orders.forEach((o) => (o.tickets || []).forEach((t) => { if (!t.used_at && pending.has(t.id)) t.used_at = pending.get(t.id); }));
     state.orders = orders;
     state.tiers = tiers;
     state.lists = lists;
+    state.cacheAt = Date.now();
+    netDownUntil = 0;
+    mergeLocalSales();
     saveCache();
     renderAll();
+    renderOffline();
+    return true;
   } catch (err) {
     console.warn('refresh', err);
+    if (isNetErr(err)) markNetDown(); else netDownUntil = 0;
+    renderOffline();
+    return false;
   }
 }
 
 function saveCache() {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), orders: state.orders, tiers: state.tiers }));
+    const orders = state.orders.filter((o) => !o.local);
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ at: state.cacheAt || Date.now(), orders, tiers: state.tiers }));
   } catch { /* noop */ }
 }
 function loadCache() {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE_KEY));
-    if (c) { state.orders = c.orders || []; state.tiers = c.tiers || []; }
+    if (c) { state.orders = c.orders || []; state.tiers = c.tiers || []; state.cacheAt = c.at; }
   } catch { /* noop */ }
+  mergeLocalSales();
+}
+
+// ---- Ventas en puerta sin internet: se guardan en el equipo y se suben al volver la conexión
+const getSalesQueue = () => { try { return JSON.parse(localStorage.getItem(SALES_KEY)) || []; } catch { return []; } };
+const setSalesQueue = (q) => { try { localStorage.setItem(SALES_KEY, JSON.stringify(q)); } catch { /* noop */ } };
+
+function mergeLocalSales() {
+  state.orders = state.orders.filter((o) => !o.local);
+  const local = getSalesQueue().map((s) => ({
+    id: s.id, local: true, code: 'SIN-SYNC', buyer_name: s.name, dni: s.dni, phone: '', email: '',
+    quantity: 1, total: s.amount, subtotal: s.amount, payment_method: 'door', door_payment: s.payment,
+    status: 'approved', created_at: s.at, approved_at: s.at, expires_at: s.at,
+    tickets: [{ id: s.id, code: 'SIN-SYNC', tier_id: DOOR_TIER, price: s.amount, seq: 1, holder_name: s.name, holder_dni: s.dni, used_at: s.checkIn ? s.at : null }],
+  }));
+  state.orders = [...local, ...state.orders];
+}
+
+/** Cartel del modo sin internet en la pestaña Puerta. */
+function renderOffline() {
+  const box = $('#offline-box');
+  if (!box) return;
+  const pend = getQueue().length + getSalesQueue().length;
+  const at = state.cacheAt ? new Date(state.cacheAt) : null;
+  const when = at ? at.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+  const online = !noNet();
+  box.className = `offline-box ${online ? 'is-on' : 'is-off'}`;
+  box.innerHTML = online
+    ? `<b>✅ Listo para usar sin internet</b><span>Datos guardados en este equipo: ${when}${pend ? ` · <b>${pend}</b> para sincronizar` : ''}</span>
+       <button class="btn btn-ghost btn-sm" type="button" id="offline-sync">Actualizar ahora</button>`
+    : `<b>📴 Modo sin internet</b><span>Se controla con los datos guardados (${when}) · Los ingresos quedan guardados en este equipo${pend ? ` (<b>${pend}</b> pendientes)` : ''} y se suben solos cuando vuelva la conexión.</span>`;
 }
 const getQueue = () => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY)) || []; } catch { return []; } };
 const setQueue = (q) => { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* noop */ } };
@@ -219,7 +335,7 @@ function renderDoorStats() {
   const tickets = allTickets().filter((t) => t.order.status === 'approved' && !isConserTier(t.tier_id));
   $('#door-in').textContent = tickets.filter((t) => t.used_at).length;
   $('#door-total').textContent = tickets.length;
-  $('#door-queue').textContent = getQueue().length;
+  $('#door-queue').textContent = getQueue().length + getSalesQueue().length;
 }
 
 function renderRecent() {
@@ -230,8 +346,10 @@ function renderRecent() {
 }
 
 async function doCheckIn({ code, ticketId }) {
+  if (String(ticketId || '').startsWith('local-')) return localSaleCheckIn(ticketId);
+  if (noNet()) return offlineCheckIn({ code, ticketId });
   try {
-    const res = await api.checkIn({ code, ticketId });
+    const res = await withTimeout(api.checkIn({ code, ticketId }));
     // reflejar en memoria para no esperar el refresh
     if (res.result === 'ok') {
       const t = allTickets().find((x) => x.id === res.ticket_id);
@@ -243,9 +361,24 @@ async function doCheckIn({ code, ticketId }) {
     }
     return res;
   } catch (err) {
-    if (!/Failed to fetch|NetworkError|network/i.test(err?.message || '')) throw err;
+    if (!isNetErr(err)) throw err;
+    markNetDown();
+    renderOffline();
     return offlineCheckIn({ code, ticketId });
   }
+}
+
+/** Ingreso de una venta en puerta hecha sin internet (todavía no existe en la base). */
+function localSaleCheckIn(id) {
+  const q = getSalesQueue();
+  const s = q.find((x) => x.id === id);
+  if (!s) return { result: 'not_found', offline: true };
+  const base = { ticket_id: id, code: 'SIN-SYNC', holder_name: s.name, holder_dni: s.dni, tier: 'Puerta', offline: true };
+  if (s.checkIn) return { ...base, result: 'used', used_at: s.at };
+  s.checkIn = true;
+  setSalesQueue(q);
+  mergeLocalSales();
+  return { ...base, result: 'ok' };
 }
 
 /** Sin internet: valida contra la copia local y deja el ingreso en cola. */
@@ -260,20 +393,43 @@ function offlineCheckIn({ code, ticketId }) {
   real.used_at = new Date().toISOString();
   setQueue([...getQueue(), { ticketId: t.id, at: real.used_at }]);
   saveCache();
+  renderOffline();
   return { ...base, result: 'ok' };
 }
 
+let syncing = false;
 async function syncQueue() {
-  const q = getQueue();
-  if (!q.length || !navigator.onLine) return;
-  const rest = [];
-  for (const item of q) {
-    try { await api.checkIn({ ticketId: item.ticketId }); } catch { rest.push(item); }
+  if (syncing || !navigator.onLine || state.session?.offline) return;
+  syncing = true;
+  try {
+    // 1) ventas en puerta hechas sin internet
+    const sales = getSalesQueue();
+    const restSales = [];
+    let okSales = 0;
+    for (const s of sales) {
+      try {
+        await withTimeout(api.doorSale({ name: s.name, dni: s.dni, payment: s.payment, amount: s.amount, checkIn: !!s.checkIn }), 10000);
+        okSales += 1;
+      } catch (err) {
+        if (isNetErr(err)) restSales.push(s);
+        else toast(`No se pudo subir la venta de ${s.name}: ${humanError(err)}`, 'error', 8000);
+      }
+    }
+    setSalesQueue(restSales);
+    // 2) ingresos marcados sin internet
+    const q = getQueue();
+    const rest = [];
+    for (const item of q) {
+      try { await withTimeout(api.checkIn({ ticketId: item.ticketId }), 10000); } catch (err) { if (isNetErr(err)) rest.push(item); }
+    }
+    setQueue(rest);
+    const done = okSales + q.length - rest.length;
+    if (done) toast(`☁️ Sincronizados ${done} movimientos hechos sin internet`, 'success');
+  } finally {
+    syncing = false;
   }
-  setQueue(rest);
-  if (q.length !== rest.length) toast(`Sincronizados ${q.length - rest.length} ingresos offline`, 'success');
+  await refresh();
   renderDoorStats();
-  refresh();
 }
 
 /** Tickets del mismo DNI vinculados al escaneado: entrada <-> conservadora. */
@@ -690,8 +846,25 @@ async function onDoorSale(e) {
   const btn = f.querySelector('button[type=submit]');
   btn.disabled = true;
   err.textContent = '';
+  const offlineSale = () => {
+    const dup = allTickets().find((t) => t.holder_dni === dni && !isConserTier(t.tier_id) && t.order.status === 'approved');
+    if (dup) {
+      showScanResult({ ticket_id: dup.id, holder_name: dup.holder_name, holder_dni: dup.holder_dni, tier: tierName(dup.tier_id), code: dup.code, result: dup.used_at ? 'used' : 'exists', used_at: dup.used_at, offline: true });
+      err.textContent = `Este DNI ya tenía entrada (${tierName(dup.tier_id)}). No se cargó otra.`;
+      return;
+    }
+    const at = new Date().toISOString();
+    setSalesQueue([...getSalesQueue(), { id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, name, dni, payment, amount, checkIn: f.checkin.checked, at }]);
+    mergeLocalSales();
+    beep('ok');
+    toast(`✅ ${name} registrado sin internet · ${DOOR_PAY[payment]}${amount ? ' ' + money(amount) : ''} · se sube al volver la conexión`, 'success', 6000);
+    closeDoorSale();
+    renderAll();
+    renderOffline();
+  };
+  if (noNet()) { offlineSale(); btn.disabled = false; return; }
   try {
-    const res = await api.doorSale({ name, dni, payment, amount, checkIn: f.checkin.checked });
+    const res = await withTimeout(api.doorSale({ name, dni, payment, amount, checkIn: f.checkin.checked }));
     if (res.result === 'exists') {
       showScanResult({ ...res, result: res.used_at ? 'used' : 'exists' });
       err.textContent = `Este DNI ya tenía entrada (${res.tier}). No se cargó otra.`;
@@ -702,7 +875,8 @@ async function onDoorSale(e) {
     closeDoorSale();
     await refresh();
   } catch (e2) {
-    err.textContent = humanError(e2);
+    if (isNetErr(e2)) { markNetDown(); offlineSale(); }
+    else err.textContent = humanError(e2);
   } finally {
     btn.disabled = false;
   }
@@ -1160,8 +1334,13 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener('online', () => { updateNet(); syncQueue(); });
-  window.addEventListener('offline', updateNet);
+  window.addEventListener('online', async () => {
+    updateNet();
+    if (state.session?.offline) { await tryResumeSession(true); return; }
+    syncQueue();
+  });
+  window.addEventListener('offline', () => { updateNet(); renderOffline(); });
+  document.addEventListener('click', (e) => { if (e.target.closest('#offline-sync')) syncQueue().then(() => toast('Datos actualizados', 'success')); });
 }
 
 init();
