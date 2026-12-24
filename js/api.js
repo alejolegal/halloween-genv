@@ -99,7 +99,8 @@ function supabaseApi() {
       const { data } = await sb.auth.getSession();
       const user = data.session?.user;
       if (!user) return null;
-      const { data: staff } = await sb.from('xmas_staff').select('role, name').eq('user_id', user.id).maybeSingle();
+      const { data: staff, error } = await sb.from('xmas_staff').select('role, name').eq('user_id', user.id).maybeSingle();
+      if (error) throw error;
       return { user, role: staff?.role || null, name: staff?.name || user.email };
     },
     async signIn(email, password) {

@@ -246,3 +246,13 @@ returning email;
 | Me llegó menos plata de un pago | Ver el detalle del movimiento en Mercado Pago: costo de cuotas o retenciones. |
 | El panel no deja entrar | Contraseña: ver "Cambiar una contraseña olvidada". Usuario sin rol: agregarlo a `xmas_staff`. |
 | La página se pausa / no carga datos | Supabase → Restore project. La tarea diaria de GitHub lo evita (si falla, GitHub avisa por mail). |
+
+## Control de puerta sin internet
+
+- El panel (`staff.html`) se guarda en el equipo con un *service worker* (`sw.js`) y abre aunque no haya internet.
+- Requisito: **ingresar una vez con internet** en ese equipo (con el usuario de puerta) y dejar que cargue los datos.
+  El cartel verde «✅ Listo para usar sin internet» indica que quedó preparado. No cerrar sesión después.
+- Sin internet se controla por DNI o QR con la copia guardada; los ingresos y las ventas en puerta quedan en el equipo
+  («sin sincronizar») y se suben solos cuando vuelve la conexión.
+- Si se usan varios equipos sin internet a la vez, cada uno no ve los ingresos del otro hasta sincronizar.
+

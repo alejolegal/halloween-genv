@@ -137,3 +137,12 @@ details.order summary small { display: block; color: var(--muted); font-size: 0.
 /* Órdenes de conservadora: se distinguen a simple vista */
 .order.is-conser { background: rgba(56, 189, 248, 0.08); border-color: rgba(56, 189, 248, 0.55); border-left: 4px solid #38bdf8; }
 .tag-conser { display: inline-block; padding: 1px 7px; border-radius: 999px; background: #38bdf8; color: #04263a; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.03em; vertical-align: middle; }
+
+/* Modo sin internet */
+.offline-box { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-bottom: 12px; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.85rem; line-height: 1.4; }
+.offline-box:empty { display: none; }
+.offline-box > span { flex: 1 1 220px; color: var(--muted); }
+.offline-box > b { flex: 1 0 100%; }
+.offline-box.is-on { background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.45); }
+.offline-box.is-off { background: rgba(250, 204, 21, 0.12); border: 2px solid rgba(250, 204, 21, 0.8); }
+.offline-box.is-off > b { color: #facc15; font-size: 1rem; }
