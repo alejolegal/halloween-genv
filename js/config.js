@@ -57,6 +57,7 @@ export const CONFIG = {
     minPeople: 10,
     deadlineISO: '2026-12-24T17:00:00-03:00', // después de esta fecha la tarjeta se oculta sola
     deadlineLabel: 'hasta el 24/12 a las 17 hs',
+    soldOut: true,   // true = la tarjeta muestra SOLD OUT y no se pueden pedir más listas
   },
 
   // --- Conservadoras (CONSER)

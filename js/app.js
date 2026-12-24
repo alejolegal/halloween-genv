@@ -366,7 +366,17 @@ function initGroups() {
   const card = $('#group-cta');
   if (!G?.enabled || !card) return;
   const open = Date.now() < new Date(G.deadlineISO).getTime();
-  card.hidden = !open;
+  card.hidden = !open && !G.soldOut;
+  if (G.soldOut) {
+    card.classList.add('is-sold');
+    card.innerHTML = `
+      <div>
+        <b>👥 Acceso por lista</b>
+        <p>Se completaron todos los cupos para grupos. Todavía podés sacar tu anticipada acá abajo.</p>
+      </div>
+      <span class="stamp">SOLD OUT</span>`;
+    return;
+  }
   if (!open) return;
   $$('[data-group="min"]').forEach((el) => { el.textContent = G.minPeople; });
   $$('[data-group="deadline"]').forEach((el) => { el.textContent = G.deadlineLabel; });

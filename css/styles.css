@@ -877,3 +877,8 @@ html, main { overflow-x: clip; }
 .venue-alert p b { color: var(--text); }
 .venue-alert a { color: #f9a8d4; font-weight: 700; text-decoration: none; }
 .venue-alert-sm { display: block; margin: 0 0 12px; padding: 10px 12px; font-size: 0.85rem; }
+
+/* Acceso por lista agotado */
+.group-cta.is-sold { position: relative; overflow: hidden; min-height: 92px; }
+.group-cta.is-sold > div { opacity: 0.6; }
+.group-cta.is-sold .stamp { font-size: 1.6rem; }
