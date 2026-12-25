@@ -78,6 +78,9 @@ export const CONFIG = {
     extra: 10,           // personas que se suman SOLO al contador público (ingresos por lista fuera del sistema). El panel muestra los números reales.
   },
 
+  // Cupo que se muestra en una tanda agotada (si se cerró antes de llenarse)
+  soldOutDisplay: { 0: 25, 1: 100, 2: 100, 3: 100 },
+
   // --- Links opcionales (dejar '' para ocultarlos)
   links: {
     whatsappGroup: '',

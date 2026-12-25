@@ -483,7 +483,8 @@ function tierHTML(t, cur, closed) {
   const save = isCur ? nextPriceDiff(t) : 0;
 
   let foot;
-  if (isSold) foot = `<span class="tier-state">Agotada · ${t.capacity}/${t.capacity}</span>`;
+  const shownCap = CONFIG.soldOutDisplay?.[t.id] || t.capacity;
+  if (isSold) foot = `<span class="tier-state">Agotada · ${shownCap}/${shownCap}</span>`;
   else if (isCur) {
     foot = `
       <div class="progress"><span style="width:${Math.max(pct, 4)}%"></span></div>
